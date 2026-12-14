@@ -3,23 +3,6 @@ import { outline } from "./outline.ts";
 /** Ngôn ngữ lập trình (TypeScript đã có nội dung đầy đủ ở thư mục riêng). */
 export const languageOutlines = [
   outline({
-    id: "javascript",
-    title: "JavaScript",
-    description: "Ngôn ngữ chạy trong mọi trình duyệt, và cả trên máy chủ nhờ Node.js.",
-    icon: "JS",
-    color: "#a16207",
-    kind: "language",
-    level: 1,
-    usedFor: ["Web", "Frontend", "Backend"],
-    prerequisites: ["tu-duy-lap-trinh"],
-    stages: [
-      ["Cơ bản", "Biến và kiểu dữ liệu", "Toán tử và điều kiện", "Vòng lặp", "Hàm"],
-      ["Dữ liệu", "Mảng và các hàm map, filter, reduce", "Đối tượng và destructuring", "Chuỗi và biểu thức chính quy"],
-      ["Trong trình duyệt", "DOM và sự kiện", "Gọi mạng với fetch", "Module và đóng gói"],
-      ["Nâng cao", "Closure và phạm vi", "Promise và async/await", "Prototype và class"],
-    ],
-  }),
-  outline({
     id: "python",
     title: "Python",
     description: "Cú pháp gọn, dễ đọc. Lựa chọn số một cho dữ liệu, AI và viết script.",

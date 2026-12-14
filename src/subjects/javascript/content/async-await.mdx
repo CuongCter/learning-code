@@ -1,0 +1,235 @@
+Tải dữ liệu từ mạng, đọc file, đợi người dùng bấm: những việc này mất thời gian. JavaScript không đứng chờ, mà làm việc khác rồi quay lại khi có kết quả. Bài này giải thích cách đó hoạt động và cách viết code bất đồng bộ dễ đọc bằng Promise và `async/await`.
+
+## Vì sao cần bất đồng bộ
+
+JavaScript chạy code trên **một luồng** (single thread): mỗi lúc chỉ làm một việc. Nếu một thao tác chậm chặn luồng đó, cả trang đơ: không cuộn được, không bấm được.
+
+```js
+// Mô phỏng việc chậm chặn luồng: tuyệt đối không làm vậy trong ứng dụng thật
+const bat = Date.now();
+while (Date.now() - bat < 3000) {}   // trang đơ 3 giây
+```
+
+Giải pháp: việc chậm (mạng, hẹn giờ, đọc file) được giao cho trình duyệt hoặc Node xử lý ở nền. Khi xong, kết quả được đưa vào hàng đợi để chương trình xử lý lúc rảnh.
+
+## Event loop: thứ tự thực thi
+
+```js
+console.log("1: bắt đầu");
+
+setTimeout(() => console.log("2: hết hẹn giờ"), 0);
+
+Promise.resolve().then(() => console.log("3: promise"));
+
+console.log("4: kết thúc");
+
+// 1: bắt đầu
+// 4: kết thúc
+// 3: promise
+// 2: hết hẹn giờ
+```
+
+Quy tắc cần nhớ:
+
+1. Code đồng bộ chạy **trước hết**, từ trên xuống.
+2. Khi xong, **microtask** (callback của Promise) chạy.
+3. Sau đó mới đến **macrotask** như `setTimeout`, sự kiện.
+
+Nên `setTimeout(fn, 0)` **không** chạy ngay mà phải đợi code đồng bộ và microtask xong.
+
+## Callback và "địa ngục callback"
+
+Cách cũ là truyền hàm sẽ gọi khi xong. Khi các bước phụ thuộc nhau, code lồng sâu:
+
+```js
+layNguoiDung(1, (loi, nguoi) => {
+  if (loi) return xuLyLoi(loi);
+  layBaiViet(nguoi.id, (loi2, bai) => {
+    if (loi2) return xuLyLoi(loi2);
+    layBinhLuan(bai[0].id, (loi3, bl) => {
+      if (loi3) return xuLyLoi(loi3);
+      console.log(bl);
+    });
+  });
+});
+```
+
+Khó đọc, xử lý lỗi lặp lại ở mỗi tầng. Promise ra đời để giải quyết.
+
+## Promise
+
+**Promise** là đối tượng đại diện cho một giá trị **sẽ có trong tương lai**. Nó ở một trong ba trạng thái:
+
+- **pending**: đang chờ.
+- **fulfilled**: thành công, có giá trị.
+- **rejected**: thất bại, có lý do (thường là `Error`).
+
+```js
+function doi(ms) {
+  return new Promise((thanhCong) => {
+    setTimeout(thanhCong, ms);
+  });
+}
+
+function layDiem(ten) {
+  return new Promise((thanhCong, thatBai) => {
+    setTimeout(() => {
+      if (ten === "") thatBai(new Error("Thiếu tên"));
+      else thanhCong({ ten, diem: 9 });
+    }, 100);
+  });
+}
+
+layDiem("Lan")
+  .then((kq) => console.log(kq))            // { ten: "Lan", diem: 9 }
+  .catch((loi) => console.error(loi.message))
+  .finally(() => console.log("xong"));
+```
+
+`.then` nhận kết quả và **trả về Promise mới**, nên có thể nối chuỗi phẳng thay vì lồng:
+
+```js
+layNguoiDung(1)
+  .then((nguoi) => layBaiViet(nguoi.id))
+  .then((bai) => layBinhLuan(bai[0].id))
+  .then((bl) => console.log(bl))
+  .catch(xuLyLoi);             // một chỗ bắt lỗi cho cả chuỗi
+```
+
+## async và await
+
+`async/await` là cú pháp viết code Promise **trông như code tuần tự**:
+
+```js
+async function hienBinhLuan() {
+  try {
+    const nguoi = await layNguoiDung(1);       // đợi xong rồi mới đi tiếp
+    const bai = await layBaiViet(nguoi.id);
+    const bl = await layBinhLuan(bai[0].id);
+    console.log(bl);
+  } catch (loi) {
+    xuLyLoi(loi);                              // bắt lỗi bằng try/catch quen thuộc
+  }
+}
+```
+
+Những điều phải nhớ:
+
+- Hàm `async` **luôn trả về Promise**. `return 5` thành Promise có giá trị 5.
+- `await` chỉ dùng được trong hàm `async` (hoặc ở cấp cao nhất của module).
+- `await` **không chặn** luồng chính: nó tạm dừng riêng hàm đó, JavaScript làm việc khác trong lúc đợi.
+- Lỗi (Promise bị reject) trở thành **ngoại lệ** tại dòng `await`, bắt được bằng `try/catch`.
+
+## Tuần tự hay song song
+
+```js
+// Tuần tự: tổng thời gian = a + b
+const a = await layA();
+const b = await layB();
+
+// Song song: tổng thời gian = max(a, b)
+const [a2, b2] = await Promise.all([layA(), layB()]);
+```
+
+Nếu hai việc **không phụ thuộc nhau**, hãy chạy song song. Một lỗi phổ biến là `await` trong vòng lặp khiến các request chạy lần lượt:
+
+```js
+// Chậm: lần lượt từng bài
+for (const id of dsId) {
+  const bai = await layBai(id);
+  dsBai.push(bai);
+}
+
+// Nhanh: tất cả cùng lúc
+const dsBai2 = await Promise.all(dsId.map((id) => layBai(id)));
+```
+
+(Nếu máy chủ giới hạn số request đồng thời, hãy chia lô thay vì bắn hàng nghìn request một lúc.)
+
+Các hàm tổ hợp Promise:
+
+| Hàm | Kết quả |
+| --- | --- |
+| `Promise.all([...])` | Chờ **tất cả** thành công; reject ngay khi có một cái thất bại |
+| `Promise.allSettled([...])` | Chờ tất cả xong dù thành công hay thất bại, trả trạng thái từng cái |
+| `Promise.race([...])` | Lấy cái **xong đầu tiên** (thành công hay thất bại) |
+| `Promise.any([...])` | Lấy cái **thành công đầu tiên** |
+
+Ví dụ giới hạn thời gian bằng `race`:
+
+```js
+const heGio = (ms) =>
+  new Promise((_, thatBai) => setTimeout(() => thatBai(new Error("Hết giờ")), ms));
+
+const du = await Promise.race([layDuLieu(), heGio(5000)]);
+```
+
+## Những lỗi kinh điển
+
+**1. Quên `await`.** Bạn nhận về Promise thay vì giá trị:
+
+```js
+async function f() {
+  const ds = layDanhSach();     // thiếu await
+  console.log(ds.length);       // undefined: ds là Promise, không phải mảng
+}
+```
+
+**2. Promise bị reject mà không ai bắt.** Trình duyệt báo "Uncaught (in promise)". Mọi chuỗi Promise hay lời gọi `await` đều cần `catch` hoặc `try/catch` ở đâu đó.
+
+**3. `forEach` với `await`.** `forEach` không đợi hàm `async` bên trong:
+
+```js
+dsId.forEach(async (id) => {
+  await luu(id);               // forEach không chờ cái này
+});
+console.log("xong");           // in ra trước khi lưu xong!
+
+// Đúng
+for (const id of dsId) await luu(id);           // tuần tự
+await Promise.all(dsId.map((id) => luu(id)));   // song song
+```
+
+**4. Tạo Promise không cần thiết.** Đã có Promise thì trả về nó, đừng bọc thêm `new Promise`.
+
+## Thử ngay trong trang
+
+<Demo
+  height={190}
+  scripts
+  caption="Tuần tự mất khoảng 600ms, song song chỉ khoảng 300ms"
+  html={`<pre id="kq" style="margin:0">Đang chạy...</pre>
+<script>
+const doi = (ms) => new Promise((xong) => setTimeout(xong, ms));
+async function chay() {
+  const bat1 = performance.now();
+  await doi(300);
+  await doi(300);
+  const tuanTu = Math.round(performance.now() - bat1);
+
+  const bat2 = performance.now();
+  await Promise.all([doi(300), doi(300)]);
+  const songSong = Math.round(performance.now() - bat2);
+
+  document.getElementById("kq").textContent =
+    "Tuần tự: ~" + tuanTu + "ms\\nSong song: ~" + songSong + "ms";
+}
+chay();
+</script>`}
+/>
+
+## Lỗi thường gặp
+
+- **Quên `await`** hoặc quên `return` Promise.
+- **Dùng `forEach` với `async`**.
+- **Chạy tuần tự những việc có thể chạy song song**.
+- **Không bắt lỗi của Promise**.
+- **Chặn luồng chính** bằng vòng lặp tính toán dài: chuyển sang Web Worker.
+
+## Tóm tắt
+
+- JavaScript chạy một luồng; việc chậm được xử lý ở nền, kết quả vào hàng đợi.
+- Thứ tự: code đồng bộ, rồi microtask (Promise), rồi macrotask (`setTimeout`, sự kiện).
+- Promise có ba trạng thái; `async/await` cho phép viết như code tuần tự và bắt lỗi bằng `try/catch`.
+- Việc độc lập thì chạy song song bằng `Promise.all`.
+- Cẩn thận: thiếu `await`, `forEach` với `async`, Promise bị reject không ai bắt.

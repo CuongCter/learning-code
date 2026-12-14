@@ -1,0 +1,185 @@
+Máy tính giỏi nhất ở việc **lặp lại** một việc hàng nghìn lần không mệt. Vòng lặp cho bạn khả năng đó mà không phải chép code.
+
+## for: khi biết số lần lặp
+
+```js
+for (let i = 0; i < 5; i++) {
+  console.log("Lần", i);
+}
+// Lần 0
+// Lần 1
+// Lần 2
+// Lần 3
+// Lần 4
+```
+
+Ba phần trong ngoặc, cách nhau bởi dấu chấm phẩy:
+
+1. **Khởi tạo** `let i = 0`: chạy một lần trước vòng lặp.
+2. **Điều kiện** `i < 5`: kiểm tra trước **mỗi** vòng; sai thì dừng.
+3. **Bước nhảy** `i++`: chạy sau mỗi vòng.
+
+Đếm từ 0 là quy ước của lập trình: mảng có `n` phần tử có chỉ số `0` đến `n - 1`, vì vậy điều kiện là `i < n` chứ không phải `i <= n`. Nhầm hai dấu này là lỗi **lệch một** (off-by-one) kinh điển.
+
+Ví dụ tính tổng 1 đến 100:
+
+```js
+let tong = 0;
+for (let i = 1; i <= 100; i++) {
+  tong += i;
+}
+console.log(tong); // 5050
+```
+
+## while: khi chưa biết số lần
+
+```js
+let n = 100;
+let soBuoc = 0;
+
+while (n > 1) {
+  n = n / 2;
+  soBuoc++;
+}
+console.log(soBuoc); // 7  (100 → 50 → 25 → 12.5 → 6.25 → 3.125 → 1.5625 → 0.78125)
+```
+
+`while` kiểm tra điều kiện **trước** mỗi vòng. `do...while` kiểm tra **sau**, nên thân vòng lặp luôn chạy ít nhất một lần:
+
+```js
+let so;
+do {
+  so = Math.floor(Math.random() * 6) + 1; // tung xúc xắc
+} while (so !== 6);
+```
+
+Cảnh báo **vòng lặp vô hạn**: nếu điều kiện không bao giờ sai, chương trình treo. Mỗi vòng `while` phải có thứ gì đó đưa điều kiện tiến tới "sai".
+
+```js
+// Treo máy! Không bao giờ thay đổi i
+// let i = 0;
+// while (i < 10) { console.log(i); }
+```
+
+## Duyệt mảng: for...of
+
+Khi chỉ cần từng phần tử, không cần chỉ số, dùng `for...of`:
+
+```js
+const mon = ["HTML", "CSS", "JavaScript"];
+
+for (const ten of mon) {
+  console.log(ten);
+}
+// HTML
+// CSS
+// JavaScript
+```
+
+Cần cả chỉ số thì dùng `entries()`:
+
+```js
+for (const [i, ten] of mon.entries()) {
+  console.log(i + 1, ten);
+}
+// 1 HTML
+// 2 CSS
+// 3 JavaScript
+```
+
+`for...of` chạy với mọi thứ **duyệt được** (iterable): mảng, chuỗi, `Map`, `Set`.
+
+```js
+for (const kyTu of "chào") console.log(kyTu); // c, h, à, o
+```
+
+## Duyệt đối tượng: for...in và Object.entries
+
+```js
+const diem = { toan: 9, van: 8, anh: 7 };
+
+for (const mon in diem) {
+  console.log(mon, diem[mon]);
+}
+```
+
+`for...in` duyệt cả những thuộc tính thừa kế, nên với đối tượng dữ liệu thông thường, cách rõ ràng hơn là:
+
+```js
+for (const [mon, d] of Object.entries(diem)) {
+  console.log(mon + ": " + d);
+}
+// toan: 9
+// van: 8
+// anh: 7
+```
+
+Tuyệt đối **đừng** dùng `for...in` cho mảng: nó duyệt khoá dạng chuỗi và có thể lấy cả thuộc tính ngoài ý muốn.
+
+## break và continue
+
+- `break`: thoát hẳn vòng lặp.
+- `continue`: bỏ qua phần còn lại của vòng này, sang vòng kế.
+
+```js
+const so = [3, 8, -1, 5, 0, 9];
+
+for (const n of so) {
+  if (n < 0) continue;   // bỏ qua số âm
+  if (n === 0) break;    // gặp 0 thì dừng hẳn
+  console.log(n);
+}
+// 3
+// 8
+// 5
+```
+
+## Vòng lặp lồng nhau
+
+Một vòng lặp bên trong vòng lặp khác, dùng cho dữ liệu hai chiều:
+
+```js
+for (let dong = 1; dong <= 3; dong++) {
+  let chuoi = "";
+  for (let cot = 1; cot <= 3; cot++) {
+    chuoi += dong * cot + " ";
+  }
+  console.log(chuoi);
+}
+// 1 2 3
+// 2 4 6
+// 3 6 9
+```
+
+Số lần chạy là tích: vòng ngoài 3 lần, vòng trong 3 lần, tổng 9. Lồng hai vòng trên danh sách 10.000 phần tử là 100 triệu thao tác, đủ làm trang chậm hẳn. Đó là lý do phải để ý độ phức tạp.
+
+## Bài toán điển hình: FizzBuzz
+
+In các số từ 1 đến n; số chia hết cho 3 in "Fizz", chia hết cho 5 in "Buzz", chia hết cho cả hai in "FizzBuzz".
+
+```js
+for (let i = 1; i <= 15; i++) {
+  if (i % 15 === 0) console.log("FizzBuzz");
+  else if (i % 3 === 0) console.log("Fizz");
+  else if (i % 5 === 0) console.log("Buzz");
+  else console.log(i);
+}
+// 1, 2, Fizz, 4, Buzz, Fizz, 7, 8, Fizz, Buzz, 11, Fizz, 13, 14, FizzBuzz
+```
+
+Điểm mấu chốt: phải kiểm tra trường hợp **chia hết cả hai** trước, vì nó cũng thoả điều kiện "chia hết cho 3". Bạn sẽ tự làm lại bài này ở phần Luyện code.
+
+## Lỗi thường gặp
+
+- **Lệch một**: dùng `<=` thay `<` khi duyệt mảng, lấy thừa phần tử `undefined` cuối.
+- **Vòng lặp vô hạn** vì quên cập nhật biến điều kiện.
+- **Sửa mảng trong khi duyệt** (thêm hoặc xoá phần tử): chỉ số bị lệch. Tạo mảng mới thay vì sửa tại chỗ.
+- **Dùng `for...in` cho mảng**.
+- **Khai báo `var i` trong `for`** rồi dùng trong hàm gọi sau: biến bị chia sẻ. Dùng `let`.
+
+## Tóm tắt
+
+- `for` khi biết số vòng; `while` khi chưa biết; `do...while` cần chạy ít nhất một lần.
+- `for...of` để duyệt giá trị của mảng, chuỗi, `Map`, `Set`; `Object.entries` để duyệt đối tượng.
+- `break` thoát vòng, `continue` bỏ qua vòng hiện tại.
+- Điều kiện dừng `i < n` với mảng bắt đầu từ chỉ số 0.

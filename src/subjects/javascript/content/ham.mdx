@@ -1,0 +1,202 @@
+Hàm là khối code có tên, nhận đầu vào, trả đầu ra và dùng lại được. Gần như mọi thứ bạn làm trong JavaScript đều là gọi hàm hoặc viết hàm. Trong JavaScript, hàm còn là **giá trị**: có thể gán vào biến, truyền cho hàm khác và trả về từ hàm. Đây là chìa khoá của phần lớn kỹ thuật ở các bài sau.
+
+## Khai báo và gọi hàm
+
+```js
+function chaoHoi(ten) {
+  return "Xin chào " + ten + "!";
+}
+
+const loiChao = chaoHoi("Lan");
+console.log(loiChao); // Xin chào Lan!
+```
+
+- `ten` là **tham số** (parameter): tên dùng bên trong hàm.
+- `"Lan"` là **đối số** (argument): giá trị truyền vào khi gọi.
+- `return` trả giá trị về chỗ gọi và **kết thúc hàm ngay**. Hàm không có `return` trả về `undefined`.
+
+Hàm làm tốt **một việc** và có tên là động từ: `tinhTong`, `laSoChan`, `docDuLieu`. Nếu khó đặt tên vì hàm làm nhiều việc, hãy tách ra.
+
+## Ba cách viết hàm
+
+```js
+// 1. Khai báo hàm (function declaration): được "nâng" lên, gọi được trước dòng khai báo
+function nhan(a, b) {
+  return a * b;
+}
+
+// 2. Biểu thức hàm: gán hàm vào biến
+const chia = function (a, b) {
+  return a / b;
+};
+
+// 3. Hàm mũi tên: gọn nhất, hay dùng cho hàm ngắn và hàm truyền đi
+const cong = (a, b) => a + b;          // một biểu thức: tự động return
+const binhPhuong = (x) => x * x;       // một tham số: có thể bỏ ngoặc
+const tinh = (a, b) => {               // nhiều câu lệnh: cần {} và return
+  const tong = a + b;
+  return tong * 2;
+};
+```
+
+Trả về một đối tượng bằng mũi tên thì bọc trong ngoặc tròn, kẻo `{` bị hiểu là thân hàm:
+
+```js
+const taoNguoiDung = (ten) => ({ ten, vaiTro: "hoc-vien" });
+taoNguoiDung("Lan"); // { ten: "Lan", vaiTro: "hoc-vien" }
+```
+
+Khác biệt quan trọng của hàm mũi tên: nó không có `this` riêng (bài Prototype và class sẽ nói kỹ).
+
+## Tham số mặc định, rest và spread
+
+```js
+function tinhGia(gia, soLuong = 1, giamGia = 0) {
+  return gia * soLuong * (1 - giamGia);
+}
+tinhGia(100);         // 100
+tinhGia(100, 3);      // 300
+tinhGia(100, 3, 0.1); // 270
+```
+
+Tham số **rest** `...` gom các đối số còn lại thành mảng:
+
+```js
+function tong(...cacSo) {
+  return cacSo.reduce((a, b) => a + b, 0);
+}
+tong(1, 2, 3, 4); // 10
+```
+
+Toán tử **spread** `...` làm điều ngược lại, rải mảng thành các đối số:
+
+```js
+const diem = [7, 9, 8];
+Math.max(...diem); // 9
+```
+
+Khi hàm có nhiều tham số tuỳ chọn, hãy nhận **một đối tượng** và destructuring thay vì nhớ thứ tự:
+
+```js
+function taoNut({ nhan, mau = "xanh", voHieu = false }) {
+  return nhan + " (" + mau + (voHieu ? ", tắt" : "") + ")";
+}
+taoNut({ nhan: "Gửi" });                 // "Gửi (xanh)"
+taoNut({ nhan: "Xoá", mau: "đỏ" });      // "Xoá (đỏ)"
+```
+
+## Hàm thuần khiết và tác dụng phụ
+
+Hàm **thuần khiết** (pure) luôn cho cùng kết quả với cùng đầu vào và không thay đổi gì bên ngoài:
+
+```js
+// Thuần khiết: chỉ phụ thuộc đối số
+const themThue = (gia) => gia * 1.1;
+
+// Có tác dụng phụ: sửa biến bên ngoài, đổi mảng được truyền vào
+let tongTien = 0;
+function cong1(gia) {
+  tongTien += gia; // thay đổi trạng thái ngoài hàm
+}
+function sapXepTaiCho(ds) {
+  return ds.sort(); // sort sửa chính mảng ds
+}
+```
+
+Hàm thuần khiết dễ kiểm thử và dễ suy luận. Không phải hàm nào cũng thuần (ghi file, gọi mạng, sửa trang đều là tác dụng phụ), nhưng hãy **dồn tác dụng phụ về ít chỗ** và giữ phần tính toán thuần khiết. React sau này dựa mạnh vào nguyên tắc này.
+
+## Truyền giá trị và truyền tham chiếu
+
+Kiểu nguyên thủy được truyền theo **giá trị** (sao chép). Đối tượng và mảng truyền theo **tham chiếu** (cùng trỏ vào một vùng nhớ):
+
+```js
+function tangMot(n) {
+  n = n + 1;
+  return n;
+}
+let a = 5;
+tangMot(a);
+console.log(a); // 5  (a không đổi)
+
+function themPhanTu(ds) {
+  ds.push("mới");
+}
+const mang = ["cũ"];
+themPhanTu(mang);
+console.log(mang); // ["cũ", "mới"]  (mảng gốc bị sửa!)
+```
+
+Muốn không sửa dữ liệu gốc, tạo bản sao rồi mới đổi: `[...ds, "mới"]`.
+
+## Hàm là giá trị: callback
+
+Vì hàm là giá trị, ta truyền hàm vào hàm khác, gọi là **callback**:
+
+```js
+function lapLai(soLan, viec) {
+  for (let i = 0; i < soLan; i++) viec(i);
+}
+
+lapLai(3, (i) => console.log("Lần " + (i + 1)));
+// Lần 1
+// Lần 2
+// Lần 3
+```
+
+Hàm nhận hoặc trả về hàm khác gọi là **hàm bậc cao**. Bài Mảng sẽ dùng `map`, `filter`, `reduce` — đều là hàm bậc cao.
+
+Hàm trả về hàm:
+
+```js
+const nhanVoi = (k) => (x) => x * k;
+const gapDoi = nhanVoi(2);
+gapDoi(21); // 42
+```
+
+## Đệ quy
+
+Hàm tự gọi lại chính nó với bài toán nhỏ hơn, cần **điều kiện dừng**:
+
+```js
+function giaiThua(n) {
+  if (n <= 1) return 1;           // điều kiện dừng
+  return n * giaiThua(n - 1);
+}
+giaiThua(5); // 120  (5 * 4 * 3 * 2 * 1)
+```
+
+Thiếu điều kiện dừng gây `RangeError: Maximum call stack size exceeded`. Đệ quy hợp với cấu trúc dạng cây; với phép lặp đơn giản thì dùng vòng lặp.
+
+## Thử ngay trong trang
+
+<Demo
+  height={150}
+  scripts
+  caption="Hàm bậc cao và hàm trả về hàm"
+  html={`<p id="kq"></p>
+<script>
+const nhanVoi = (k) => (x) => x * k;
+const gapDoi = nhanVoi(2);
+const gapBa = nhanVoi(3);
+const so = [1, 2, 3];
+document.getElementById("kq").innerHTML =
+  "gấp đôi: " + so.map(gapDoi).join(", ") + "<br>" +
+  "gấp ba: " + so.map(gapBa).join(", ");
+</script>`}
+/>
+
+## Lỗi thường gặp
+
+- **Quên `return`** với hàm viết bằng `{}`: kết quả là `undefined`.
+- **Gọi hàm bằng tên không có ngoặc**: `chaoHoi` là chính hàm, `chaoHoi()` mới là gọi.
+- **Sửa đối số mảng hoặc đối tượng ngoài ý muốn**.
+- **Trả về đối tượng bằng mũi tên mà thiếu ngoặc tròn**: `() => { a: 1 }` được hiểu là khối code.
+- **Đệ quy không có điều kiện dừng**.
+
+## Tóm tắt
+
+- Hàm nhận tham số, trả giá trị bằng `return`; làm tốt một việc.
+- Ba cách viết: khai báo, biểu thức, mũi tên.
+- Giá trị mặc định, rest `...` và spread `...` giúp hàm linh hoạt.
+- Hàm thuần khiết dễ kiểm thử; dồn tác dụng phụ về ít chỗ.
+- Hàm là giá trị: truyền làm callback, trả về từ hàm khác.

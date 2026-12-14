@@ -1,0 +1,205 @@
+Nếu mảng là danh sách các thứ cùng loại, **đối tượng** (object) là một thứ có nhiều thuộc tính có tên: một người dùng có tên, email, tuổi; một sản phẩm có giá, kho, mô tả. Gần như mọi dữ liệu thực tế đều là đối tượng và mảng lồng nhau.
+
+## Tạo và truy cập
+
+```js
+const hocVien = {
+  ten: "Lan",
+  tuoi: 22,
+  monDaHoc: ["HTML", "CSS"],
+  diaChi: { thanhPho: "Đà Nẵng" },
+};
+
+hocVien.ten;                  // "Lan"
+hocVien["tuoi"];              // 22
+hocVien.diaChi.thanhPho;      // "Đà Nẵng"
+hocVien.email;                // undefined (thuộc tính không tồn tại, không lỗi)
+```
+
+Dùng ngoặc vuông khi tên thuộc tính nằm trong biến hoặc có ký tự đặc biệt:
+
+```js
+const truong = "ten";
+hocVien[truong];              // "Lan"
+const mau = { "ma-mau": "#fff" };
+mau["ma-mau"];                // "#fff"
+```
+
+## Thêm, sửa, xoá thuộc tính
+
+```js
+hocVien.email = "lan@example.com";   // thêm
+hocVien.tuoi = 23;                   // sửa
+delete hocVien.email;                // xoá
+
+"ten" in hocVien;                    // true
+Object.hasOwn(hocVien, "tuoi");      // true
+```
+
+## Viết ngắn: shorthand, computed key, method
+
+```js
+const ten = "An";
+const tuoi = 20;
+
+const nguoi = {
+  ten,                  // viết tắt của ten: ten
+  tuoi,
+  ["chu_" + ten]: true, // tên thuộc tính tính bằng biểu thức
+  gioiThieu() {         // phương thức: hàm nằm trong đối tượng
+    return "Tôi là " + this.ten;
+  },
+};
+
+nguoi.gioiThieu(); // "Tôi là An"
+```
+
+## Destructuring
+
+Rút các thuộc tính ra biến riêng chỉ bằng một dòng:
+
+```js
+const { ten, tuoi } = hocVien;
+// ten = "Lan", tuoi = 23
+
+// đổi tên, giá trị mặc định
+const { ten: hoTen, email = "chưa có" } = hocVien;
+// hoTen = "Lan", email = "chưa có"
+
+// lồng nhau
+const { diaChi: { thanhPho } } = hocVien;
+// thanhPho = "Đà Nẵng"
+```
+
+Destructuring ngay trong tham số hàm là cách gọn nhất nhận đối tượng:
+
+```js
+function hienThi({ ten, tuoi = 18 }) {
+  return ten + " (" + tuoi + " tuổi)";
+}
+hienThi({ ten: "Mai" }); // "Mai (18 tuổi)"
+```
+
+## Sao chép và gộp bằng spread
+
+```js
+const macDinh = { theme: "sang", ngonNgu: "vi", coLoiChao: true };
+const nguoiDung = { theme: "toi" };
+
+const cauHinh = { ...macDinh, ...nguoiDung };
+// { theme: "toi", ngonNgu: "vi", coLoiChao: true }
+// thuộc tính xuất hiện sau sẽ ghi đè thuộc tính trước
+```
+
+Cập nhật một thuộc tính mà không sửa bản gốc (mô hình này sẽ dùng rất nhiều trong React):
+
+```js
+const truoc = { ten: "Lan", tuoi: 22 };
+const sau = { ...truoc, tuoi: 23 };
+
+truoc.tuoi; // 22 (không đổi)
+sau.tuoi;   // 23
+```
+
+Nhắc lại: spread chỉ sao chép **nông**. Thuộc tính con là đối tượng vẫn được dùng chung. Với cập nhật lồng sâu, bạn rải spread ở từng tầng:
+
+```js
+const trangThai = { nguoi: { ten: "Lan", dia: { tp: "Huế" } } };
+
+const moi = {
+  ...trangThai,
+  nguoi: {
+    ...trangThai.nguoi,
+    dia: { ...trangThai.nguoi.dia, tp: "Hà Nội" },
+  },
+};
+```
+
+Hoặc dùng `structuredClone(trangThai)` để sao chép sâu rồi sửa.
+
+## Duyệt đối tượng
+
+```js
+const diem = { toan: 9, van: 7, anh: 8 };
+
+Object.keys(diem);     // ["toan", "van", "anh"]
+Object.values(diem);   // [9, 7, 8]
+Object.entries(diem);  // [["toan", 9], ["van", 7], ["anh", 8]]
+
+// Biến đổi đối tượng: entries → map → fromEntries
+const diemTren10 = Object.fromEntries(
+  Object.entries(diem).map(([mon, d]) => [mon, d * 10]),
+);
+// { toan: 90, van: 70, anh: 80 }
+```
+
+## Map và Set
+
+Khi cần **bảng tra cứu** với khoá bất kỳ hoặc **tập giá trị không trùng**, `Map` và `Set` phù hợp hơn đối tượng thường:
+
+```js
+const dem = new Map();
+for (const tu of ["a", "b", "a"]) {
+  dem.set(tu, (dem.get(tu) ?? 0) + 1);
+}
+dem.get("a");   // 2
+dem.size;       // 2
+
+const duyNhat = new Set([1, 2, 2, 3, 3]);
+[...duyNhat];   // [1, 2, 3]
+duyNhat.has(2); // true
+```
+
+`Map` giữ thứ tự thêm vào, khoá có thể là bất kỳ giá trị nào (cả đối tượng) và có `size`. `Set` là cách ngắn nhất để loại phần tử trùng: `[...new Set(mang)]`.
+
+## JSON
+
+JSON (JavaScript Object Notation) là định dạng văn bản để lưu và gửi dữ liệu. Nó giống đối tượng nhưng chặt hơn: khoá phải đặt trong ngoặc kép và không có hàm.
+
+```js
+const du = { ten: "Lan", diem: [9, 8] };
+
+const chuoi = JSON.stringify(du);
+// '{"ten":"Lan","diem":[9,8]}'
+
+const lai = JSON.parse(chuoi);
+// { ten: "Lan", diem: [9, 8] }
+
+JSON.stringify(du, null, 2); // định dạng đẹp, thụt 2 dấu cách
+```
+
+`JSON.parse` ném `SyntaxError` nếu chuỗi sai, nên dữ liệu từ bên ngoài luôn đặt trong `try/catch`. Ngày tháng và `undefined` không chuyển qua JSON nguyên vẹn (ngày thành chuỗi, `undefined` bị bỏ).
+
+## Thử ngay trong trang
+
+<Demo
+  height={190}
+  scripts
+  caption="Destructuring, spread và Object.entries"
+  html={`<pre id="kq" style="margin:0"></pre>
+<script>
+const macDinh = { theme: "sáng", ngonNgu: "vi" };
+const cauHinh = { ...macDinh, theme: "tối" };
+const { theme, ngonNgu } = cauHinh;
+const dong = Object.entries(cauHinh).map(([k, v]) => k + " = " + v);
+document.getElementById("kq").textContent =
+  "theme: " + theme + ", ngôn ngữ: " + ngonNgu + "\\n" + dong.join("\\n") +
+  "\\ngốc vẫn là: " + macDinh.theme;
+</script>`}
+/>
+
+## Lỗi thường gặp
+
+- **Đọc thuộc tính của `undefined`** khi đối tượng lồng thiếu một tầng: dùng `?.`.
+- **Gán `b = a` rồi tưởng là bản sao**: cả hai trỏ cùng một đối tượng.
+- **Sửa trực tiếp đối tượng truyền vào hàm**.
+- **Dùng `this` trong hàm mũi tên bên trong đối tượng**: mũi tên không có `this` riêng.
+- **So sánh hai đối tượng bằng `===`**: `{} === {}` là `false` vì so sánh tham chiếu, không so sánh nội dung.
+
+## Tóm tắt
+
+- Đối tượng là tập thuộc tính có tên; đọc bằng `.` hoặc `[]`.
+- Destructuring rút thuộc tính; spread sao chép nông và gộp, thuộc tính sau ghi đè thuộc tính trước.
+- `Object.keys`, `values`, `entries`, `fromEntries` để duyệt và biến đổi.
+- `Map` và `Set` cho bảng tra cứu và tập không trùng.
+- JSON để lưu và gửi dữ liệu; `JSON.parse` cần `try/catch`.

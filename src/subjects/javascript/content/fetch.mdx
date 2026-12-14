@@ -1,0 +1,162 @@
+Trang web hiện đại hiếm khi chứa sẵn mọi dữ liệu. Nó tải dữ liệu từ máy chủ: danh sách bài, thông tin người dùng, kết quả tìm kiếm. Hàm `fetch` là công cụ có sẵn của trình duyệt để gọi mạng. Bài này dùng `async` và `await` mà bạn đã học ở bài trước.
+
+## Một request đầu tiên
+
+```js
+const phanHoi = await fetch("https://api.example.com/bai-hoc");
+const du = await phanHoi.json();
+console.log(du);
+```
+
+`fetch` trả về một **Promise** của đối tượng `Response`. Đọc thân phản hồi cũng bất đồng bộ nên cần `await` lần thứ hai: `.json()` để đọc JSON, `.text()` để đọc chữ, `.blob()` cho file.
+
+## fetch KHÔNG báo lỗi khi máy chủ trả 404 hay 500
+
+Đây là cái bẫy lớn nhất. `fetch` chỉ **từ chối** (reject) khi **không thể liên lạc** được (mất mạng, bị chặn CORS). Nếu máy chủ trả mã `404` hay `500`, `fetch` vẫn coi là thành công. Bạn phải tự kiểm tra:
+
+```js
+async function layJson(url) {
+  const phanHoi = await fetch(url);
+  if (!phanHoi.ok) {                       // ok là true với mã 200 đến 299
+    throw new Error("Máy chủ trả " + phanHoi.status);
+  }
+  return phanHoi.json();
+}
+```
+
+Hãy gói đoạn này thành một hàm tiện ích và dùng ở mọi nơi để không bao giờ quên.
+
+## Gửi dữ liệu
+
+```js
+async function taoBinhLuan(noiDung) {
+  const phanHoi = await fetch("/api/binh-luan", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ noiDung }),
+  });
+  if (!phanHoi.ok) throw new Error("Không gửi được: " + phanHoi.status);
+  return phanHoi.json();
+}
+```
+
+Tham số thứ hai của `fetch` là đối tượng cấu hình:
+
+| Thuộc tính | Ý nghĩa |
+| --- | --- |
+| `method` | `GET` (mặc định), `POST`, `PUT`, `PATCH`, `DELETE` |
+| `headers` | Tiêu đề request, ví dụ kiểu nội dung, token |
+| `body` | Thân request: chuỗi JSON, `FormData`... |
+| `signal` | Để huỷ request (xem bên dưới) |
+| `credentials` | Có gửi cookie không |
+
+Gửi token xác thực qua tiêu đề: `headers: { Authorization: "Bearer " + token }`.
+
+## Tham số truy vấn
+
+Dùng `URLSearchParams` thay vì tự nối chuỗi để ký tự đặc biệt được mã hoá đúng:
+
+```js
+const tham = new URLSearchParams({ tuKhoa: "javascript căn bản", trang: 2 });
+const url = "/api/tim-kiem?" + tham;
+// "/api/tim-kiem?tuKhoa=javascript+c%C4%83n+b%E1%BA%A3n&trang=2"
+```
+
+## Ba trạng thái của dữ liệu tải về
+
+Mọi giao diện lấy dữ liệu đều có ít nhất ba trạng thái và người dùng phải thấy cả ba:
+
+```js
+async function hienDanhSach(vung) {
+  vung.textContent = "Đang tải...";              // 1. đang tải
+  try {
+    const ds = await layJson("/api/bai-hoc");
+    if (ds.length === 0) {
+      vung.textContent = "Chưa có bài học nào."; // 2. rỗng
+      return;
+    }
+    vung.replaceChildren(...ds.map(taoDong));    // 3. có dữ liệu
+  } catch (loi) {
+    vung.textContent = "Không tải được. Hãy thử lại."; // 4. lỗi
+    console.error(loi);
+  }
+}
+```
+
+Thông báo lỗi nên nói **việc gì sai và làm gì tiếp**, không chỉ "Có lỗi xảy ra".
+
+## Huỷ request và hết thời gian
+
+Khi người dùng gõ tìm kiếm liên tục, các request cũ trở nên vô nghĩa. Dùng `AbortController` để huỷ:
+
+```js
+let dangChay = null;
+
+async function timKiem(tuKhoa) {
+  dangChay?.abort();                      // huỷ request trước đó
+  dangChay = new AbortController();
+  try {
+    const phanHoi = await fetch("/api/tim?q=" + encodeURIComponent(tuKhoa), {
+      signal: dangChay.signal,
+    });
+    return await phanHoi.json();
+  } catch (loi) {
+    if (loi.name === "AbortError") return null; // bị huỷ có chủ ý, không phải lỗi
+    throw loi;
+  }
+}
+```
+
+Đặt giới hạn thời gian: `fetch(url, { signal: AbortSignal.timeout(5000) })` sẽ huỷ sau 5 giây.
+
+## Gọi nhiều request
+
+```js
+// Tuần tự: chậm, vì cái sau đợi cái trước
+const nguoi = await layJson("/api/nguoi/1");
+const bai = await layJson("/api/bai/1");
+
+// Song song: cùng lúc, nhanh hơn khi hai request độc lập
+const [nguoi2, bai2] = await Promise.all([
+  layJson("/api/nguoi/1"),
+  layJson("/api/bai/1"),
+]);
+```
+
+`Promise.all` thất bại nếu **bất kỳ** request nào thất bại. Dùng `Promise.allSettled` khi muốn nhận kết quả của từng cái dù có cái lỗi.
+
+## CORS: vì sao trình duyệt chặn request của tôi
+
+Trình duyệt chỉ cho trang ở `https://a.com` đọc phản hồi từ `https://b.com` nếu `b.com` **cho phép** bằng tiêu đề `Access-Control-Allow-Origin`. Đó là cơ chế bảo vệ người dùng, gọi là CORS. Khi gặp lỗi "blocked by CORS policy":
+
+- Lỗi nằm ở **cấu hình máy chủ** `b.com`, không sửa được từ JavaScript phía người dùng.
+- Khi bạn viết backend của mình, cấu hình CORS cho đúng nguồn cần thiết, không dùng `*` bừa bãi cho API có xác thực.
+- Trong lúc phát triển, thường dùng proxy của công cụ build để gọi API cùng nguồn.
+
+## Lưu trữ phía trình duyệt
+
+```js
+localStorage.setItem("giaoDien", "toi");     // lưu, còn lại sau khi đóng trình duyệt
+localStorage.getItem("giaoDien");             // "toi", hoặc null nếu chưa có
+localStorage.setItem("gioHang", JSON.stringify([1, 2]));
+JSON.parse(localStorage.getItem("gioHang") ?? "[]"); // [1, 2]
+```
+
+`localStorage` chỉ lưu **chuỗi**, nên dùng `JSON.stringify` và `JSON.parse` cho dữ liệu có cấu trúc. Đừng lưu mật khẩu hay token nhạy cảm ở đó: bất kỳ script nào chạy trong trang (kể cả bị chèn qua XSS) đều đọc được.
+
+## Lỗi thường gặp
+
+- **Tưởng `fetch` báo lỗi với 404 và 500**: luôn kiểm tra `response.ok`.
+- **Quên `await` trước `.json()`**: nhận về Promise thay vì dữ liệu.
+- **Quên `Content-Type`** khi gửi JSON: máy chủ không hiểu thân request.
+- **Nối chuỗi vào URL thay vì dùng `URLSearchParams` hoặc `encodeURIComponent`**.
+- **Không xử lý trạng thái đang tải, rỗng và lỗi**.
+- **Race condition**: phản hồi cũ về sau phản hồi mới và ghi đè kết quả; dùng `AbortController`.
+
+## Tóm tắt
+
+- `fetch` trả Promise; đọc thân bằng `await response.json()`.
+- Luôn kiểm tra `response.ok`, vì `fetch` không reject với mã lỗi HTTP.
+- Gửi JSON: `method`, `headers` có `Content-Type`, `body: JSON.stringify(...)`.
+- Giao diện cần thể hiện bốn trạng thái: đang tải, rỗng, thành công, lỗi.
+- `AbortController` để huỷ; `Promise.all` để chạy song song; CORS là cấu hình ở máy chủ.

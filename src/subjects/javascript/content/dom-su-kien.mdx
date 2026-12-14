@@ -1,0 +1,186 @@
+Khi trình duyệt tải một trang HTML, nó dựng thành một cây các đối tượng gọi là **DOM** (Document Object Model). JavaScript đọc và sửa cây này, và mọi thay đổi hiện ngay lên màn hình. Đây là cách trang web trở nên tương tác.
+
+## Cây DOM
+
+```html
+<body>
+  <h1 id="tieu-de">Xin chào</h1>
+  <ul class="ds">
+    <li>HTML</li>
+    <li>CSS</li>
+  </ul>
+</body>
+```
+
+Mỗi thẻ là một **node** trong cây: `body` là cha của `h1` và `ul`; `ul` là cha của hai `li`. Đối tượng `document` là gốc của cây, từ đó bạn tìm mọi phần tử.
+
+## Tìm phần tử
+
+```js
+const tieuDe = document.querySelector("#tieu-de");   // phần tử đầu tiên khớp selector CSS
+const cacMuc = document.querySelectorAll(".ds li");  // tất cả phần tử khớp (NodeList)
+
+tieuDe.textContent;           // "Xin chào"
+cacMuc.length;                // 2
+[...cacMuc].map((li) => li.textContent); // ["HTML", "CSS"]
+```
+
+`querySelector` dùng đúng cú pháp selector bạn đã học ở CSS, nên không có gì mới phải nhớ. Nếu không tìm thấy, `querySelector` trả `null`, hãy kiểm tra trước khi dùng.
+
+Từ một phần tử, đi sang phần tử liên quan:
+
+```js
+tieuDe.parentElement;          // <body>
+tieuDe.nextElementSibling;     // <ul class="ds">
+document.querySelector(".ds").children; // HTMLCollection của hai <li>
+tieuDe.closest("main");        // tổ tiên gần nhất khớp selector, hoặc null
+```
+
+## Đọc và sửa nội dung
+
+```js
+tieuDe.textContent = "Chào bạn";             // đặt chữ (an toàn)
+tieuDe.innerHTML = "Chào <em>bạn</em>";      // đặt HTML (nguy hiểm nếu có dữ liệu người dùng)
+```
+
+**Cảnh báo bảo mật**: nếu bạn gán chuỗi do người dùng nhập vào `innerHTML`, kẻ xấu có thể chèn mã chạy trong trang (tấn công XSS). Quy tắc: **dùng `textContent` cho chữ**. Chỉ dùng `innerHTML` với HTML do chính bạn viết.
+
+```js
+const nhap = '<img src=x onerror="alert(1)">';
+tieuDe.textContent = nhap;   // an toàn: hiện nguyên chuỗi như chữ
+// tieuDe.innerHTML = nhap;  // NGUY HIỂM: trình duyệt dựng thẻ img và chạy onerror
+```
+
+## Class, thuộc tính và style
+
+```js
+const nut = document.querySelector("button");
+
+nut.classList.add("dang-chon");
+nut.classList.remove("dang-chon");
+nut.classList.toggle("dang-chon");          // có thì bỏ, chưa có thì thêm
+nut.classList.contains("dang-chon");        // true hoặc false
+
+nut.setAttribute("aria-pressed", "true");
+nut.getAttribute("type");                   // "button"
+nut.disabled = true;
+nut.dataset.id = "42";                      // ghi data-id="42"
+```
+
+Để đổi giao diện, nên **bật tắt class** rồi để CSS lo hình thức, thay vì ghi `style` trực tiếp từ JavaScript. Như vậy việc nào ở đúng chỗ đó: JavaScript quyết định trạng thái, CSS quyết định cách hiển thị.
+
+## Tạo và chèn phần tử
+
+```js
+const li = document.createElement("li");
+li.textContent = "JavaScript";
+document.querySelector(".ds").append(li);      // thêm vào cuối
+document.querySelector(".ds").prepend(li);     // đưa lên đầu
+li.remove();                                    // gỡ khỏi cây
+```
+
+Muốn dựng nhiều phần tử từ một mảng dữ liệu:
+
+```js
+const mon = ["HTML", "CSS", "JavaScript"];
+const ds = document.querySelector(".ds");
+
+ds.replaceChildren(
+  ...mon.map((ten) => {
+    const li = document.createElement("li");
+    li.textContent = ten;
+    return li;
+  }),
+);
+```
+
+## Sự kiện
+
+Sự kiện là tín hiệu "có chuyện vừa xảy ra": bấm chuột, gõ phím, gửi form, tải xong. Bạn **đăng ký một hàm** (listener) để chạy khi sự kiện xảy ra:
+
+```js
+const nut = document.querySelector("#dem");
+let dem = 0;
+
+nut.addEventListener("click", () => {
+  dem++;
+  nut.textContent = "Đã bấm " + dem + " lần";
+});
+```
+
+Hàm listener nhận một **đối tượng sự kiện** chứa thông tin:
+
+```js
+document.addEventListener("keydown", (e) => {
+  console.log(e.key);        // phím nào
+  if (e.key === "Escape") dongHopThoai();
+});
+
+const form = document.querySelector("form");
+form.addEventListener("submit", (e) => {
+  e.preventDefault();        // chặn hành vi mặc định: không tải lại trang
+  const du = new FormData(form);
+  console.log(du.get("email"));
+});
+```
+
+Các sự kiện thường gặp: `click`, `input` (mỗi lần gõ), `change`, `submit`, `keydown`, `focus`, `blur`, `DOMContentLoaded`, `scroll`, `resize`.
+
+## Nổi bọt và uỷ quyền sự kiện
+
+Khi một phần tử nhận sự kiện, nó **nổi bọt** (bubble) lên các phần tử cha. Nhờ vậy bạn có thể gắn **một** listener ở cha thay vì mỗi con một cái, gọi là uỷ quyền sự kiện (event delegation):
+
+```js
+document.querySelector(".ds").addEventListener("click", (e) => {
+  const li = e.target.closest("li");
+  if (!li) return;               // bấm vào chỗ khác trong ul
+  console.log("Bạn chọn", li.textContent);
+});
+```
+
+Cách này chạy tốt cả với phần tử được thêm sau này, và tiết kiệm bộ nhớ khi danh sách dài.
+
+## Bàn phím và khả năng tiếp cận
+
+Gắn `click` lên `button` và `a` là đủ cho cả chuột, bàn phím (Enter, Space) và trình đọc màn hình. Nếu gắn `click` lên `div`, bạn phải tự xử lý bàn phím và vai trò, nên hãy chọn đúng thẻ ngay từ HTML như đã học.
+
+## Thử ngay trong trang
+
+<Demo
+  height={210}
+  scripts
+  caption="Bấm nút, thêm một mục vào danh sách"
+  html={`<style>button{font:inherit;padding:6px 12px;margin-bottom:8px}li{margin:2px 0}</style>
+<button id="them" type="button">Thêm môn</button>
+<p id="dem" style="margin:4px 0">Chưa có môn nào.</p>
+<ul id="ds"></ul>
+<script>
+const mon = ["HTML", "CSS", "JavaScript", "React"];
+let i = 0;
+const ds = document.getElementById("ds");
+const dem = document.getElementById("dem");
+document.getElementById("them").addEventListener("click", () => {
+  if (i >= mon.length) return;
+  const li = document.createElement("li");
+  li.textContent = mon[i++];
+  ds.append(li);
+  dem.textContent = "Đã có " + i + " môn.";
+});
+</script>`}
+/>
+
+## Lỗi thường gặp
+
+- **Chạy script trước khi phần tử tồn tại**: `querySelector` trả `null`. Thêm `defer` hoặc đặt script cuối `body`.
+- **Dùng `innerHTML` với dữ liệu người dùng**: lỗ hổng XSS.
+- **Quên `preventDefault()`** trên form: trang tải lại và mất trạng thái.
+- **Gắn listener nhiều lần** vào cùng phần tử (ví dụ trong một hàm gọi lặp): mỗi lần bấm chạy nhiều lần.
+- **Thao tác DOM trong vòng lặp lớn** từng phần tử một: dựng sẵn rồi chèn một lần bằng `append` hoặc `replaceChildren`.
+
+## Tóm tắt
+
+- DOM là cây các node của trang; `document.querySelector` tìm theo selector CSS.
+- `textContent` cho chữ (an toàn), `innerHTML` chỉ với HTML do bạn viết.
+- Đổi giao diện bằng `classList`, để CSS lo hình thức.
+- `addEventListener` đăng ký hàm xử lý; `preventDefault` chặn hành vi mặc định.
+- Uỷ quyền sự kiện: một listener ở cha, dùng `e.target.closest(...)`.

@@ -1,0 +1,191 @@
+Phần lớn dữ liệu người dùng thấy là chữ, và phần lớn dữ liệu người dùng nhập vào cũng là chữ. Bài này đi sâu vào xử lý chuỗi và giới thiệu **biểu thức chính quy** (regular expression, regex) để tìm và kiểm tra mẫu chữ.
+
+## Công cụ có sẵn của chuỗi
+
+```js
+const s = "  Học JavaScript thật vui  ";
+
+s.trim();                       // "Học JavaScript thật vui"
+s.toLowerCase();                // "  học javascript thật vui  "
+s.includes("Script");           // true
+s.startsWith("  Học");          // true
+s.indexOf("thật");              // 17
+s.slice(2, 5);                  // "Học"
+s.replace("vui", "hay");        // thay lần đầu tiên
+s.replaceAll(" ", "-");         // thay mọi lần
+s.trim().split(" ");            // ["Học", "JavaScript", "thật", "vui"]
+"abc".padStart(5, "0");         // "00abc"
+"ha".repeat(3);                 // "hahaha"
+```
+
+Mỗi phương thức trả về chuỗi mới; chuỗi gốc không đổi.
+
+## Unicode và tiếng Việt
+
+Tiếng Việt có dấu có thể được lưu theo **hai cách** khác nhau: ký tự dựng sẵn (`ế` là một ký tự) hoặc ký tự gốc cộng dấu rời (`e` + dấu mũ rời + dấu sắc rời). Hai chuỗi nhìn giống nhau nhưng `===` có thể trả về `false`. Chuẩn hoá trước khi so sánh:
+
+```js
+const a = "tiếng";                // dựng sẵn
+const b = "tie\u0302\u0301ng";   // e + dấu mũ rời + dấu sắc rời
+a === b;                          // false
+a.normalize("NFC") === b.normalize("NFC"); // true
+```
+
+Bỏ dấu để tìm kiếm không phân biệt dấu:
+
+```js
+function boDau(s) {
+  return s
+    .normalize("NFD")                 // tách dấu ra khỏi chữ
+    .replace(/[\u0300-\u036f]/g, "")  // xoá các dấu rời
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D");
+}
+boDau("Nguyễn Văn Đạt"); // "Nguyen Van Dat"
+```
+
+Cũng nhờ vậy, `boDau("Xin chào").toLowerCase()` thành "xin chao" tiện cho ô tìm kiếm. Một lưu ý khác: `"😀".length` là 2 vì `length` đếm đơn vị UTF-16, không đếm "ký tự người thấy". Với chuỗi có emoji, dùng `[...chuoi].length`.
+
+## Biểu thức chính quy là gì
+
+Regex là một **mẫu** mô tả tập hợp các chuỗi. Viết giữa hai dấu `/`:
+
+```js
+/xin/.test("xin chào");     // true: có chứa "xin"
+/xin/.test("Xin chào");     // false: phân biệt hoa thường
+/xin/i.test("Xin chào");    // true: cờ i = không phân biệt hoa thường
+```
+
+## Các thành phần chính
+
+| Ký hiệu | Nghĩa | Ví dụ |
+| --- | --- | --- |
+| `.` | Một ký tự bất kỳ (trừ xuống dòng) | `/a.c/` khớp "abc" |
+| `\d` | Một chữ số | `/\d\d/` khớp "42" |
+| `\w` | Chữ cái ASCII, số hoặc `_` | |
+| `\s` | Khoảng trắng | |
+| `[abc]` | Một trong các ký tự a, b, c | `/[aeiou]/` |
+| `[^abc]` | Ký tự **không** thuộc a, b, c | |
+| `^` và `$` | Đầu và cuối chuỗi | `/^\d+$/` chỉ gồm chữ số |
+| `*` | 0 lần hoặc nhiều | `/ab*/` |
+| `+` | 1 lần hoặc nhiều | `/\d+/` |
+| `?` | 0 hoặc 1 lần | `/colou?r/` |
+| `{n,m}` | Từ n đến m lần | `/\d{3,4}/` |
+| `( )` | Nhóm, để lấy phần khớp | |
+| `\|` | Hoặc | `/mèo\|chó/` |
+
+Để khớp chính ký tự đặc biệt, đặt `\` phía trước: `/\./` khớp dấu chấm, `/\$/` khớp ký tự đô la.
+
+## Ví dụ kiểm tra dữ liệu
+
+```js
+const laSoDienThoai = (s) => /^0\d{9}$/.test(s);
+laSoDienThoai("0912345678");  // true
+laSoDienThoai("912345678");   // false
+laSoDienThoai("09123456789"); // false (thừa một số)
+
+const laMaBaiTap = (s) => /^BT-\d{3}$/.test(s);
+laMaBaiTap("BT-042");   // true
+```
+
+Kiểm tra email bằng regex cực kỳ khó làm cho đúng hoàn toàn. Với form thật, dùng `type="email"` của HTML để có kiểm tra cơ bản, rồi xác nhận bằng cách gửi email xác minh.
+
+## Tìm và lấy phần khớp
+
+```js
+const van = "Liên hệ 0912345678 hoặc 0987654321 nhé";
+
+van.match(/\d{10}/);          // ["0912345678", index: 8, ...]  (khớp đầu tiên)
+van.match(/\d{10}/g);         // ["0912345678", "0987654321"]   (cờ g: tất cả)
+```
+
+Nhóm có tên giúp code dễ đọc:
+
+```js
+const ngay = "Hôm nay 15/03/2026";
+const kq = ngay.match(/(?<ngay>\d{2})\/(?<thang>\d{2})\/(?<nam>\d{4})/);
+
+kq.groups.ngay;    // "15"
+kq.groups.thang;   // "03"
+kq.groups.nam;     // "2026"
+```
+
+Duyệt mọi lần khớp cùng thông tin nhóm bằng `matchAll`:
+
+```js
+for (const m of "a1b22c333".matchAll(/\d+/g)) {
+  console.log(m[0], m.index);
+}
+// 1 1
+// 22 3
+// 333 6
+```
+
+## Thay thế bằng regex
+
+```js
+"a   b    c".replace(/\s+/g, " ");           // "a b c": gộp khoảng trắng
+"Nguyen Van A".replace(/(\w+) (\w+) (\w+)/, "$3 $2 $1"); // "A Van Nguyen"
+
+// hàm thay thế: tính giá trị mới cho từng phần khớp
+"giá 100 và 250".replace(/\d+/g, (so) => Number(so) * 2);
+// "giá 200 và 500"
+```
+
+## Tách từ khoá thành slug
+
+Một thao tác thực tế: biến tiêu đề thành đường dẫn thân thiện.
+
+```js
+function taoSlug(tieuDe) {
+  return boDau(tieuDe)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")   // mọi chuỗi ký tự lạ thành một dấu gạch
+    .replace(/^-+|-+$/g, "");      // bỏ gạch ở hai đầu
+}
+taoSlug("Học JavaScript: Từ Đầu!"); // "hoc-javascript-tu-dau"
+```
+
+## Cẩn thận khi dùng regex
+
+- **Đừng cố kiểm tra mọi thứ bằng một regex khổng lồ.** Nếu mẫu khó đọc, hãy chia nhỏ hoặc viết code thông thường.
+- **Regex có thể chậm tai hại** với mẫu lồng và lặp không tốt (gọi là backtracking thảm hoạ), nhất là khi chạy trên dữ liệu từ người dùng. Tránh lồng `(a+)+`.
+- Cờ `g` khiến regex **nhớ vị trí** (`lastIndex`), nên dùng `.test()` lặp lại trên cùng một regex có cờ `g` có thể cho kết quả bất ngờ. Tạo regex mới hoặc bỏ cờ `g` khi chỉ kiểm tra.
+
+## Thử ngay trong trang
+
+<Demo
+  height={170}
+  scripts
+  caption="Bỏ dấu, tạo slug và kiểm tra số điện thoại"
+  html={`<pre id="kq" style="margin:0"></pre>
+<script>
+function boDau(s) {
+  return s.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
+}
+function taoSlug(s) {
+  return boDau(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+const laSdt = (s) => /^0\\d{9}$/.test(s);
+document.getElementById("kq").textContent =
+  taoSlug("Học JavaScript: Từ Đầu!") + "\\n" +
+  "0912345678 → " + laSdt("0912345678") + "\\n" +
+  "912345678 → " + laSdt("912345678");
+</script>`}
+/>
+
+## Lỗi thường gặp
+
+- **Quên `^` và `$`** khi kiểm tra toàn bộ chuỗi: `/\d{3}/` khớp "a123b".
+- **Quên `\` trước ký tự đặc biệt** như `.` hay `?`.
+- **So sánh chuỗi tiếng Việt không chuẩn hoá**.
+- **Dùng `replace` với chuỗi** và tưởng nó thay mọi lần: cần `replaceAll` hoặc regex có cờ `g`.
+- **Dựa vào `length` để đếm ký tự có emoji**.
+
+## Tóm tắt
+
+- Chuỗi bất biến; các phương thức trả về chuỗi mới.
+- Tiếng Việt cần `normalize` khi so sánh và bỏ dấu bằng `normalize("NFD")` cùng một regex.
+- Regex mô tả mẫu chữ: lớp ký tự, lượng từ, nhóm, neo `^` và `$`.
+- `test`, `match`, `matchAll`, `replace` là các thao tác cốt lõi.
+- Dùng regex vừa đủ, và cẩn thận với mẫu dễ gây chậm.

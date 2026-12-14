@@ -1,0 +1,219 @@
+Khi chương trình cần nhiều đối tượng cùng "hình dạng" và cùng hành vi (nhiều học viên, nhiều sản phẩm), ta cần một cách tạo chúng hàng loạt. JavaScript dùng **class** cho việc đó. Bên dưới, class chạy trên cơ chế riêng của JavaScript gọi là **prototype**, và hiểu nó giúp bạn bớt bối rối với `this`.
+
+## Class cơ bản
+
+```js
+class HocVien {
+  constructor(ten, diem = 0) {
+    this.ten = ten;          // thuộc tính của từng đối tượng
+    this.diem = diem;
+  }
+
+  gioiThieu() {              // phương thức: dùng chung cho mọi đối tượng
+    return this.ten + " có " + this.diem + " điểm";
+  }
+
+  tangDiem(them) {
+    this.diem += them;
+    return this;             // trả về chính nó để gọi nối tiếp
+  }
+}
+
+const lan = new HocVien("Lan", 8);
+lan.tangDiem(1).tangDiem(0.5);
+lan.gioiThieu(); // "Lan có 9.5 điểm"
+```
+
+- `constructor` chạy khi gọi `new`, để khởi tạo thuộc tính.
+- `this` trong phương thức trỏ tới **đối tượng đang gọi** phương thức.
+- Quên `new` khi gọi class sẽ báo lỗi, đó là điều tốt.
+
+## Thuộc tính riêng, static và getter
+
+```js
+class TaiKhoan {
+  #soDu = 0;                          // # = riêng tư thật sự, ngoài class không đọc được
+  static soTaiKhoan = 0;              // thuộc về class, không thuộc từng đối tượng
+
+  constructor(chuSoHuu) {
+    this.chuSoHuu = chuSoHuu;
+    TaiKhoan.soTaiKhoan++;
+  }
+
+  nap(tien) {
+    if (tien <= 0) throw new Error("Số tiền phải dương");
+    this.#soDu += tien;
+  }
+
+  get soDu() {                        // getter: đọc như một thuộc tính
+    return this.#soDu;
+  }
+
+  static tuChuoi(chuoi) {             // phương thức tĩnh
+    const [ten, soDu] = chuoi.split(":");
+    const tk = new TaiKhoan(ten);
+    tk.nap(Number(soDu));
+    return tk;
+  }
+}
+
+const tk = TaiKhoan.tuChuoi("Lan:500");
+tk.soDu;          // 500
+// tk.#soDu;      // SyntaxError: không truy cập được từ ngoài class
+```
+
+## Kế thừa
+
+```js
+class NguoiDung {
+  constructor(ten) {
+    this.ten = ten;
+  }
+  vaiTro() {
+    return "người dùng";
+  }
+  chao() {
+    return "Xin chào " + this.ten + ", bạn là " + this.vaiTro();
+  }
+}
+
+class QuanTri extends NguoiDung {
+  constructor(ten, quyen) {
+    super(ten);                 // bắt buộc gọi trước khi dùng this
+    this.quyen = quyen;
+  }
+  vaiTro() {                    // ghi đè phương thức của lớp cha
+    return "quản trị (" + this.quyen.join(", ") + ")";
+  }
+}
+
+new QuanTri("Mai", ["xoá", "sửa"]).chao();
+// "Xin chào Mai, bạn là quản trị (xoá, sửa)"
+```
+
+Kế thừa mô tả quan hệ "**là một**" (QuanTri là một NguoiDung). Đừng lạm dụng: chuỗi kế thừa sâu rất khó sửa. Quan hệ "**có một**" hãy dùng **hợp thành** (composition): đối tượng chứa đối tượng khác.
+
+```js
+class GioHang {
+  constructor() {
+    this.muc = [];             // GioHang "có" danh sách mục, không "là" danh sách
+  }
+}
+```
+
+Nhiều đội ưu tiên hàm và đối tượng thuần hơn class, nhất là trong React hiện đại (đã chuyển gần hết sang hàm). Class vẫn quan trọng vì xuất hiện ở khắp nơi trong thư viện và mã cũ, và vì chính ngôn ngữ dựa trên nó.
+
+## Prototype: cơ chế bên dưới
+
+Mỗi đối tượng có một liên kết ngầm tới **prototype** của nó, cũng là một đối tượng. Khi bạn đọc `doiTuong.x` mà đối tượng không có `x`, JavaScript đi theo liên kết đó để tìm ở prototype, rồi prototype của prototype, cho tới `null`. Chuỗi này gọi là **prototype chain**.
+
+```js
+const lan = new HocVien("Lan");
+
+Object.getPrototypeOf(lan) === HocVien.prototype; // true
+lan.hasOwnProperty("gioiThieu");                  // false: không nằm trên lan
+"gioiThieu" in lan;                               // true: tìm thấy ở prototype
+lan.toString();                                   // tìm xa hơn nữa, thấy ở Object.prototype
+```
+
+Vì vậy phương thức của class được lưu **một lần** ở `HocVien.prototype` và chia sẻ cho mọi đối tượng, thay vì mỗi đối tượng mang một bản sao.
+
+Bạn có thể tạo đối tượng với prototype tuỳ ý:
+
+```js
+const dongVat = {
+  keu() {
+    return this.tieng + "!";
+  },
+};
+const meo = Object.create(dongVat);
+meo.tieng = "meo";
+meo.keu(); // "meo!"
+```
+
+`class` thực chất là cú pháp gọn bọc quanh cơ chế này.
+
+## this: giá trị phụ thuộc cách gọi
+
+Cái khó nhất của `this` là nó **không** được cố định bởi nơi hàm được viết (khác với phạm vi biến), mà bởi **cách gọi hàm**:
+
+```js
+const lan = new HocVien("Lan", 8);
+
+lan.gioiThieu();           // OK: this = lan
+
+const ham = lan.gioiThieu; // lấy hàm ra khỏi đối tượng
+ham();                     // TypeError: this là undefined, mất lan
+```
+
+Bài toán thường gặp: truyền phương thức làm callback.
+
+```js
+class DemGio {
+  constructor() {
+    this.giay = 0;
+  }
+  bat() {
+    // Sai: setInterval gọi hàm mà không có đối tượng, this bị mất
+    // setInterval(function () { this.giay++; }, 1000);
+
+    // Đúng 1: hàm mũi tên không có this riêng, nó dùng this của phương thức bao quanh
+    setInterval(() => {
+      this.giay++;
+    }, 1000);
+  }
+}
+```
+
+Các cách giữ đúng `this`:
+
+- **Hàm mũi tên** trong phương thức (cách hay dùng nhất).
+- `ham.bind(doiTuong)` tạo hàm mới đã gắn sẵn `this`.
+- Gọi bọc: `() => lan.gioiThieu()`.
+
+Quy tắc xác định `this` khi gọi hàm thường:
+
+| Cách gọi | `this` |
+| --- | --- |
+| `doiTuong.phuongThuc()` | `doiTuong` |
+| `ham()` (gọi thẳng) | `undefined` trong module và class (chế độ strict) |
+| `new HocVien()` | Đối tượng mới được tạo |
+| `ham.call(x)`, `ham.apply(x)`, `ham.bind(x)` | `x` |
+| Hàm mũi tên | Kế thừa `this` của phạm vi bao quanh |
+
+## Thử ngay trong trang
+
+<Demo
+  height={170}
+  scripts
+  caption="Kế thừa và ghi đè phương thức"
+  html={`<pre id="kq" style="margin:0"></pre>
+<script>
+class NguoiDung {
+  constructor(ten) { this.ten = ten; }
+  vaiTro() { return "người dùng"; }
+  chao() { return "Xin chào " + this.ten + ", bạn là " + this.vaiTro(); }
+}
+class QuanTri extends NguoiDung {
+  constructor(ten, quyen) { super(ten); this.quyen = quyen; }
+  vaiTro() { return "quản trị (" + this.quyen.join(", ") + ")"; }
+}
+document.getElementById("kq").textContent =
+  new NguoiDung("An").chao() + "\\n" + new QuanTri("Mai", ["xoá", "sửa"]).chao();
+</script>`}
+/>
+
+## Lỗi thường gặp
+
+- **Truyền phương thức làm callback** rồi mất `this`.
+- **Dùng hàm mũi tên làm phương thức** của đối tượng literal và mong có `this`.
+- **Quên `super(...)`** trong constructor của lớp con.
+- **Kế thừa quá sâu** thay vì hợp thành.
+- **Sửa prototype của kiểu có sẵn** như `Array.prototype`: gây xung đột khó lường.
+
+## Tóm tắt
+
+- `class` gom dữ liệu và hành vi; `constructor` khởi tạo, `#` tạo thuộc tính riêng tư, `static` thuộc về class.
+- `extends` và `super` cho kế thừa; ưu tiên hợp thành khi quan hệ không phải "là một".
+- Phương thức nằm ở prototype và được chia sẻ qua prototype chain.
+- `this` được quyết định bởi **cách gọi**; hàm mũi tên giữ `this` của phạm vi bao quanh.

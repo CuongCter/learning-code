@@ -1,0 +1,201 @@
+Closure là khái niệm khiến nhiều người mới "tắc", nhưng nó thực ra chỉ là hệ quả tự nhiên của hai điều bạn đã biết: **hàm là giá trị** và **phạm vi biến** (scope). Hiểu closure là hiểu vì sao Hook của React hoạt động và vì sao đôi khi nó cho giá trị cũ.
+
+## Phạm vi biến
+
+Biến chỉ nhìn thấy được trong **phạm vi** nơi nó được khai báo:
+
+```js
+const toanCuc = "ai cũng thấy";
+
+function ham() {
+  const cucBo = "chỉ trong hàm";
+  console.log(toanCuc, cucBo);    // OK: hàm nhìn ra ngoài được
+}
+
+ham();
+console.log(cucBo);               // ReferenceError: cucBo is not defined
+```
+
+`let` và `const` có phạm vi **khối** (cặp `{}`), `var` chỉ có phạm vi hàm:
+
+```js
+if (true) {
+  let a = 1;
+  var b = 2;
+}
+console.log(typeof a); // "undefined": a chết cùng khối
+console.log(b);        // 2: var rò ra ngoài khối
+```
+
+Khi dùng một tên, JavaScript tìm **từ trong ra ngoài**: khối hiện tại, rồi khối bao quanh, cứ thế tới phạm vi toàn cục. Chuỗi các phạm vi lồng nhau đó gọi là **scope chain**. Quy tắc này dựa vào **vị trí viết code** (lexical scope), không phụ thuộc nơi hàm được gọi.
+
+## Closure là gì
+
+Khi một hàm được tạo ra, nó **mang theo** tham chiếu tới các biến ở phạm vi nơi nó được viết, kể cả khi hàm bên ngoài đã chạy xong. Hàm kèm các biến "nhớ" đó là một **closure**.
+
+```js
+function taoBoDem() {
+  let dem = 0;               // biến của taoBoDem
+
+  return function () {       // hàm trả về "nhớ" dem
+    dem++;
+    return dem;
+  };
+}
+
+const demA = taoBoDem();
+demA(); // 1
+demA(); // 2
+demA(); // 3
+
+const demB = taoBoDem();     // một closure khác, có dem riêng
+demB(); // 1
+```
+
+Sau khi `taoBoDem()` kết thúc, bình thường biến `dem` sẽ biến mất. Nhưng hàm trả về vẫn còn dùng nó, nên JavaScript giữ `dem` sống. Mỗi lần gọi `taoBoDem` tạo ra một `dem` mới, nên `demA` và `demB` độc lập.
+
+## Dùng closure để che giấu dữ liệu
+
+Không có cách nào truy cập `dem` từ bên ngoài ngoại trừ qua các hàm bạn đưa ra: đây là **dữ liệu riêng tư**.
+
+```js
+function taoTaiKhoan(soDuBanDau) {
+  let soDu = soDuBanDau;
+
+  return {
+    nap(tien) {
+      if (tien <= 0) throw new Error("Số tiền phải dương");
+      soDu += tien;
+    },
+    rut(tien) {
+      if (tien > soDu) throw new Error("Không đủ số dư");
+      soDu -= tien;
+    },
+    xem: () => soDu,
+  };
+}
+
+const tk = taoTaiKhoan(100);
+tk.nap(50);
+tk.xem();     // 150
+tk.soDu;      // undefined: không chạm trực tiếp được
+```
+
+## Hàm tạo sẵn cấu hình
+
+Closure còn dùng để "đóng gói" một tham số rồi trả hàm dùng lại:
+
+```js
+const nhanVoi = (k) => (x) => x * k;
+
+const gapDoi = nhanVoi(2);
+const gapMuoi = nhanVoi(10);
+
+[1, 2, 3].map(gapDoi);   // [2, 4, 6]
+[1, 2, 3].map(gapMuoi);  // [10, 20, 30]
+```
+
+Ví dụ thực tế: callback có sẵn thông tin ngữ cảnh.
+
+```js
+function ganNutBai(nut, baiId) {
+  nut.addEventListener("click", () => {
+    console.log("Mở bài", baiId);   // nhớ baiId của lần gọi này
+  });
+}
+```
+
+## Cái bẫy kinh điển: closure trong vòng lặp
+
+```js
+// Với var: một biến i duy nhất dùng chung
+for (var i = 0; i < 3; i++) {
+  setTimeout(() => console.log(i), 100);
+}
+// 3
+// 3
+// 3
+
+// Với let: mỗi vòng có một biến i riêng
+for (let j = 0; j < 3; j++) {
+  setTimeout(() => console.log(j), 100);
+}
+// 0
+// 1
+// 2
+```
+
+Ở ví dụ đầu, cả ba hàm đều tham chiếu **cùng một** `i`; khi chúng chạy (sau 100ms), vòng lặp đã xong và `i` bằng 3. Với `let`, mỗi vòng tạo biến mới nên mỗi hàm nhớ giá trị của riêng nó. Đây là lý do chính để bỏ `var`.
+
+## Closure nhớ biến, không nhớ giá trị
+
+Closure giữ **tham chiếu** tới biến, nên nó thấy giá trị **mới nhất** của biến đó:
+
+```js
+let thongBao = "cũ";
+const doc = () => thongBao;
+
+thongBao = "mới";
+doc(); // "mới"  (không phải "cũ")
+```
+
+Điều này giải thích hiện tượng "giá trị cũ" (stale closure) trong React: một hàm được tạo ở lần render trước nhớ state của **lần render đó**, không phải state mới nhất. Bạn sẽ gặp lại ở môn React.
+
+## Bộ nhớ
+
+Closure giữ biến sống, nên nếu giữ một closure lâu dài (listener không gỡ, bộ đếm toàn cục) thì những gì nó nhớ cũng không được giải phóng. Gỡ listener khi không cần (`removeEventListener`) và đừng nhét cả mảng lớn vào closure sống lâu.
+
+## Ứng dụng hay gặp: debounce
+
+Debounce trì hoãn một hàm cho đến khi người dùng ngừng thao tác một lúc, hữu ích cho ô tìm kiếm gõ tới đâu gọi API tới đó:
+
+```js
+function debounce(ham, doTreMs) {
+  let hen;                                  // closure giữ id bộ hẹn giờ
+  return (...doiSo) => {
+    clearTimeout(hen);                      // huỷ lần hẹn trước
+    hen = setTimeout(() => ham(...doiSo), doTreMs);
+  };
+}
+
+const timKiem = debounce((tuKhoa) => console.log("Tìm:", tuKhoa), 300);
+timKiem("j");
+timKiem("ja");
+timKiem("jav");   // chỉ lần cuối này chạy, sau 300ms
+```
+
+## Thử ngay trong trang
+
+<Demo
+  height={150}
+  scripts
+  caption="Hai bộ đếm độc lập nhờ closure"
+  html={`<pre id="kq" style="margin:0"></pre>
+<script>
+function taoBoDem() {
+  let dem = 0;
+  return () => ++dem;
+}
+const a = taoBoDem();
+const b = taoBoDem();
+a(); a(); a();
+b();
+document.getElementById("kq").textContent = "a = " + a() + "\\nb = " + b();
+</script>`}
+/>
+
+Kết quả: `a` đã tăng bốn lần và `b` hai lần, mỗi bộ đếm có biến `dem` riêng.
+
+## Lỗi thường gặp
+
+- **Dùng `var` trong vòng lặp** rồi để callback bất đồng bộ dùng biến chạy.
+- **Mong closure chụp giá trị tại thời điểm tạo**: thực ra nó chụp biến.
+- **Quên rằng mỗi lần gọi hàm ngoài tạo closure mới**: dùng chung state thì phải tạo biến ở phạm vi ngoài hơn.
+- **Giữ closure lớn quá lâu** gây rò rỉ bộ nhớ.
+
+## Tóm tắt
+
+- Biến có phạm vi theo khối (`let`, `const`) hoặc hàm (`var`); tra cứu từ trong ra ngoài theo vị trí viết code.
+- Closure là hàm cùng các biến nó nhớ từ phạm vi nơi nó được tạo.
+- Dùng closure để tạo dữ liệu riêng tư, hàm có cấu hình sẵn, debounce.
+- Closure nhớ **biến**, không nhớ giá trị; mỗi lần gọi hàm ngoài tạo ra một closure mới.

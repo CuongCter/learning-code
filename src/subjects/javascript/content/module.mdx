@@ -1,0 +1,147 @@
+Khi chương trình lớn lên, nhét mọi thứ vào một file là thảm hoạ: khó tìm, dễ đụng tên, khó dùng lại. **Module** cho phép chia code thành nhiều file, mỗi file có phạm vi riêng và chỉ **xuất ra** những gì muốn chia sẻ.
+
+## Export và import
+
+```js
+// tien-ich.js
+export const THUE = 0.1;
+
+export function themThue(gia) {
+  return gia * (1 + THUE);
+}
+
+function lamTron(x) {           // không export: chỉ dùng nội bộ
+  return Math.round(x);
+}
+
+export default function dinhDangTien(so) {
+  return lamTron(so).toLocaleString("vi-VN") + " ₫";
+}
+```
+
+```js
+// app.js
+import dinhDangTien, { themThue, THUE } from "./tien-ich.js";
+
+console.log(dinhDangTien(themThue(100000)));
+// "110.000 ₫"
+```
+
+Hai kiểu xuất:
+
+- **Named export** (`export const x`): mỗi file xuất nhiều thứ, import phải đúng tên trong ngoặc nhọn. Có thể đổi tên: `import { themThue as cong } from ...`.
+- **Default export** (`export default`): mỗi file một thứ chính, import đặt tên tuỳ ý.
+
+Nhiều đội chọn **chỉ dùng named export**: tên nhất quán toàn dự án, trình soạn thảo gợi ý và đổi tên tự động chính xác hơn.
+
+Import cả module thành một đối tượng:
+
+```js
+import * as tienIch from "./tien-ich.js";
+tienIch.themThue(100);
+```
+
+## Dùng module trong trình duyệt
+
+```html
+<script type="module" src="app.js"></script>
+```
+
+Script `type="module"` có những khác biệt quan trọng:
+
+- Tự động ở chế độ `defer`: chạy sau khi HTML được phân tích.
+- Mỗi module có **phạm vi riêng**: biến khai báo trong file **không** thành biến toàn cục.
+- Luôn ở chế độ nghiêm ngặt (`strict mode`).
+- Một module chỉ được tải và chạy **một lần**, dù bị import nhiều nơi.
+- Cần phục vụ qua HTTP (máy chủ cục bộ), không mở trực tiếp bằng `file://`.
+
+Đường dẫn import tương đối phải bắt đầu bằng `./` hoặc `../` và nên có đuôi file khi chạy thẳng không qua công cụ build.
+
+## Module trong Node.js
+
+Node hỗ trợ cùng cú pháp `import` và `export` khi file có đuôi `.mjs` hoặc `package.json` có `"type": "module"`:
+
+```json
+{
+  "name": "ung-dung",
+  "type": "module"
+}
+```
+
+Bạn sẽ còn gặp kiểu cũ **CommonJS** trong mã Node có sẵn: `const x = require("x")` và `module.exports = ...`. Hai kiểu khác nhau về cách nạp; mã mới nên dùng `import`.
+
+## Thư viện từ npm
+
+Hầu hết dự án dùng thư viện do cộng đồng viết, cài bằng **npm** (trình quản lý gói đi kèm Node):
+
+```bash
+npm init -y               # tạo package.json
+npm install date-fns      # cài thư viện, ghi vào dependencies
+npm install -D vitest     # cài công cụ chỉ dùng khi phát triển (devDependencies)
+```
+
+```js
+import { format } from "date-fns";
+format(new Date(), "dd/MM/yyyy");
+```
+
+Các file bạn cần biết:
+
+- `package.json`: danh sách thư viện, các lệnh (`scripts`), thông tin dự án. Nên commit.
+- `package-lock.json`: khoá phiên bản chính xác để mọi máy cài giống nhau. Nên commit.
+- `node_modules/`: nơi chứa thư viện đã cài, rất nặng. **Không** commit; thêm vào `.gitignore`.
+
+Phiên bản có dạng `1.4.2` theo quy ước **semver**: `chính.phụ.vá`. Dấu `^1.4.2` trong `package.json` cho phép nâng bản phụ và bản vá nhưng giữ nguyên bản chính.
+
+Trước khi thêm một thư viện, hãy hỏi: nó còn được bảo trì không, có đáng cho kích thước thêm vào trang không, có lỗ hổng bảo mật đã biết không (`npm audit`). Mỗi thư viện là một món nợ bảo trì.
+
+## Công cụ build
+
+Trình duyệt phải tải từng file module qua mạng, nên với dự án lớn người ta dùng **bundler** (Vite, esbuild, webpack, Turbopack) để gom, rút gọn code và loại bỏ phần không dùng (tree shaking). Bạn viết module bình thường, công cụ lo phần còn lại. Khi dùng framework như Next.js, mọi thứ này đã được cấu hình sẵn.
+
+## Tách module hợp lý
+
+Gợi ý chia:
+
+- **Theo chức năng**, không theo loại: gom code của "giỏ hàng" lại với nhau (hiển thị, tính toán, gọi API) thay vì một thư mục chung cho mọi "hàm tiện ích".
+- Mỗi file có **một lý do để thay đổi**.
+- Phụ thuộc đi **một chiều**: module cấp thấp (tính toán thuần) không import module cấp cao (giao diện).
+- Tránh **phụ thuộc vòng** (A import B, B import A): dễ gây giá trị `undefined` lúc chạy khó hiểu.
+
+```js
+// gio-hang/tinh-toan.js: hàm thuần, dễ kiểm thử
+export const tongTien = (muc) => muc.reduce((t, m) => t + m.gia * m.soLuong, 0);
+
+// gio-hang/giao-dien.js: chỉ lo hiển thị
+import { tongTien } from "./tinh-toan.js";
+export function veGioHang(vung, muc) {
+  vung.textContent = "Tổng: " + tongTien(muc);
+}
+```
+
+## Import động
+
+Chỉ tải một module khi cần để trang khởi động nhanh hơn:
+
+```js
+document.querySelector("#xem-bieu-do").addEventListener("click", async () => {
+  const { veBieuDo } = await import("./bieu-do.js");  // chỉ tải khi bấm
+  veBieuDo();
+});
+```
+
+## Lỗi thường gặp
+
+- **Import không khớp kiểu export**: `import x from` cho named export hoặc `import { x } from` cho default export.
+- **Thiếu `./` ở đường dẫn tương đối**: bị hiểu là tên gói trong `node_modules`.
+- **Mở file bằng `file://`** rồi gặp lỗi CORS khi dùng module.
+- **Commit `node_modules`**.
+- **Phụ thuộc vòng** giữa các module.
+
+## Tóm tắt
+
+- `export` chọn thứ chia sẻ; `import` lấy về. Mỗi module có phạm vi riêng.
+- Ưu tiên named export; trong trình duyệt dùng `<script type="module">`.
+- npm quản lý thư viện: commit `package.json` và `package-lock.json`, không commit `node_modules`.
+- Chia module theo chức năng, phụ thuộc một chiều, tránh vòng.
+- `import()` động để tải khi cần.

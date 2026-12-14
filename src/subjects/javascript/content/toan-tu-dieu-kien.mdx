@@ -1,0 +1,174 @@
+Chương trình hữu ích phải biết **lựa chọn**: nếu đủ điều kiện thì làm việc này, nếu không thì làm việc khác. Bài này dạy các toán tử và cấu trúc để rẽ nhánh.
+
+## Toán tử so sánh và logic
+
+```js
+5 > 3;     // true
+5 >= 5;    // true
+5 !== 3;   // true
+
+const tuoi = 20;
+const coThe = true;
+
+tuoi >= 18 && coThe;   // true  (VÀ: cả hai cùng đúng)
+tuoi < 18 || coThe;    // true  (HOẶC: ít nhất một đúng)
+!coThe;                // false (PHỦ ĐỊNH)
+```
+
+Bảng chân trị cho `&&` và `||`:
+
+| a | b | `a && b` | `a \|\| b` |
+| --- | --- | --- | --- |
+| true | true | true | true |
+| true | false | false | true |
+| false | true | false | true |
+| false | false | false | false |
+
+## if, else if, else
+
+```js
+function xepLoai(diem) {
+  if (diem >= 9) {
+    return "Xuất sắc";
+  } else if (diem >= 8) {
+    return "Giỏi";
+  } else if (diem >= 6.5) {
+    return "Khá";
+  } else {
+    return "Cần cố gắng";
+  }
+}
+
+xepLoai(8.5); // "Giỏi"
+xepLoai(5);   // "Cần cố gắng"
+```
+
+JavaScript đi từ trên xuống và dừng ở nhánh đầu tiên đúng. Vì vậy **thứ tự các điều kiện quan trọng**: nếu viết `diem >= 6.5` trước, điểm 9 cũng rơi vào "Khá".
+
+Mẹo giúp code phẳng, dễ đọc: **thoát sớm** (early return) thay vì lồng nhiều tầng `if`.
+
+```js
+// Khó đọc: lồng sâu
+function giamGia(khach) {
+  if (khach) {
+    if (khach.laThanhVien) {
+      return 0.1;
+    }
+  }
+  return 0;
+}
+
+// Dễ đọc: loại các trường hợp ngoại lệ trước
+function giamGia2(khach) {
+  if (!khach) return 0;
+  if (!khach.laThanhVien) return 0;
+  return 0.1;
+}
+```
+
+## Toán tử ba ngôi
+
+Cho lựa chọn ngắn trả về một giá trị:
+
+```js
+const trangThai = diem >= 5 ? "Đạt" : "Chưa đạt";
+```
+
+Chỉ dùng cho điều kiện đơn giản. Lồng nhiều tầng toán tử ba ngôi rất khó đọc, khi đó dùng `if`.
+
+## switch
+
+Khi so một giá trị với nhiều hằng số:
+
+```js
+function tenThu(n) {
+  switch (n) {
+    case 2:
+      return "Thứ hai";
+    case 3:
+      return "Thứ ba";
+    case 7:
+    case 8:
+      return "Cuối tuần"; // nhiều case chung một nhánh
+    default:
+      return "Không rõ";
+  }
+}
+```
+
+Nếu dùng `break` thay `return`, đừng quên nó, không thì chương trình **rơi** xuống `case` kế tiếp. Với bảng tra cứu đơn giản, một đối tượng thường gọn hơn:
+
+```js
+const TEN_THU = { 2: "Thứ hai", 3: "Thứ ba", 4: "Thứ tư" };
+TEN_THU[3]; // "Thứ ba"
+```
+
+## Đoản mạch và toán tử gộp null
+
+`&&` và `||` không chỉ trả `true` hay `false`, chúng trả về **một trong hai toán hạng**, và dừng ngay khi biết kết quả:
+
+```js
+const ten = "";
+ten || "Ẩn danh";      // "Ẩn danh"   (|| lấy vế phải nếu vế trái falsy)
+"Lan" && "Xin chào";   // "Xin chào"  (&& lấy vế phải nếu vế trái truthy)
+```
+
+Vấn đề với `||` khi gán giá trị mặc định: **`0` và chuỗi rỗng cũng là falsy**, nên bị thay nhầm.
+
+```js
+const soLuong = 0;
+soLuong || 10;   // 10  <-- sai! 0 là giá trị hợp lệ
+soLuong ?? 10;   // 0   <-- đúng: ?? chỉ thay khi null hoặc undefined
+```
+
+Hãy dùng `??` cho giá trị mặc định. Đi cùng là **optional chaining** `?.` để đọc sâu mà không lỗi khi có mắt xích bị thiếu:
+
+```js
+const nguoiDung = { ten: "Lan" };
+
+nguoiDung.diaChi.thanhPho;     // TypeError: Cannot read properties of undefined
+nguoiDung.diaChi?.thanhPho;    // undefined: dừng êm khi diaChi không tồn tại
+nguoiDung.diaChi?.thanhPho ?? "Chưa có"; // "Chưa có"
+```
+
+Toán tử gán rút gọn đi kèm:
+
+```js
+let cauHinh = {};
+cauHinh.theme ??= "sáng";  // chỉ gán nếu theme đang null hoặc undefined
+```
+
+## Thử ngay trong trang
+
+<Demo
+  height={170}
+  scripts
+  caption="Đổi con số trong code để thử các nhánh"
+  html={`<p id="kq"></p>
+<script>
+function xepLoai(diem) {
+  if (diem >= 9) return "Xuất sắc";
+  if (diem >= 8) return "Giỏi";
+  if (diem >= 6.5) return "Khá";
+  return "Cần cố gắng";
+}
+const dsDiem = [9.5, 8, 7, 4];
+document.getElementById("kq").innerHTML =
+  dsDiem.map((d) => d + " → " + xepLoai(d)).join("<br>");
+</script>`}
+/>
+
+## Lỗi thường gặp
+
+- **Dùng `=` thay `===` trong điều kiện**: `if (x = 5)` gán 5 cho `x` rồi luôn đúng.
+- **Sắp sai thứ tự `else if`**: điều kiện rộng đặt trước nuốt điều kiện hẹp.
+- **Quên `break` trong `switch`**.
+- **Dùng `||` đặt mặc định cho số hay chuỗi rỗng**: dùng `??`.
+- **Đọc thuộc tính của `undefined`**: dùng `?.` hoặc kiểm tra trước.
+
+## Tóm tắt
+
+- Điều kiện kết hợp bằng `&&`, `||`, `!`; luôn so sánh với `===`.
+- `if / else if / else` đi từ trên xuống và dừng ở nhánh đúng đầu tiên; ưu tiên thoát sớm.
+- Toán tử ba ngôi cho lựa chọn ngắn, `switch` cho nhiều hằng số.
+- `??` cho giá trị mặc định, `?.` cho truy cập an toàn.

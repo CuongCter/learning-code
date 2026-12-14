@@ -48,7 +48,14 @@ for (const s of ready) {
   test(`${s.id}: minh hoạ không chứa script và không có chỗ trống bỏ sót`, () => {
     for (const l of s.lessons.filter((x) => !x.soon)) {
       const text = read(s.id, l.slug);
-      assert.ok(!/<script/i.test(text.replace(/```[\s\S]*?```/g, "")), `${l.id}: <script> trong minh hoạ`);
+      const ngoaiCode = text.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
+      for (const demo of ngoaiCode.split("<Demo").slice(1)) {
+        const khung = demo.slice(0, demo.search(/\n\/>|\/>\s*\n/) + 1 || undefined);
+        if (/<script/i.test(khung)) {
+          assert.match(khung, /\bscripts\b/, `${l.id}: Demo có <script> nhưng thiếu prop scripts`);
+        }
+      }
+      assert.ok(!/<script/i.test(ngoaiCode.split("<Demo").shift() ?? ""), `${l.id}: <script> nằm ngoài Demo`);
       assert.ok(!/\b(TODO|FIXME|lorem ipsum)\b/i.test(text), `${l.id}: còn chữ giữ chỗ`);
     }
   });

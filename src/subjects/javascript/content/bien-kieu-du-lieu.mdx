@@ -1,0 +1,178 @@
+JavaScript là ngôn ngữ lập trình chạy được trong mọi trình duyệt, và trên máy chủ nhờ Node.js. Nếu HTML là bộ khung và CSS là bề ngoài, JavaScript là phần **làm cho trang sống**: phản hồi khi bấm, kiểm tra form, tải dữ liệu mới mà không tải lại cả trang.
+
+## Chạy JavaScript ở đâu
+
+Cách nhanh nhất: mở trình duyệt, nhấn F12, chọn tab **Console** và gõ thử:
+
+```js
+console.log("Xin chào");
+// Xin chào
+```
+
+Trong một dự án thật, bạn viết vào file `.js` rồi nhúng vào trang, hoặc chạy bằng Node:
+
+```html
+<script src="app.js" defer></script>
+```
+
+```bash
+node app.js
+```
+
+`defer` bảo trình duyệt tải script song song và chạy **sau khi** HTML đã phân tích xong, nên script thấy được đủ phần tử trong trang.
+
+## Khai báo biến
+
+```js
+const ten = "Lan";    // hằng: không gán lại được
+let diem = 8;          // biến: gán lại được
+diem = 9;
+
+// ten = "Mai";        // Lỗi: Assignment to constant variable
+```
+
+Quy tắc dùng: **mặc định dùng `const`**, chỉ đổi sang `let` khi thật sự cần gán lại. Bạn sẽ gặp `var` trong code cũ; nó có phạm vi lỏng lẻo gây lỗi khó thấy, nên không dùng cho code mới.
+
+Lưu ý `const` chỉ cấm **gán lại tên**, không cấm thay đổi nội dung bên trong mảng hay đối tượng:
+
+```js
+const ds = [1, 2];
+ds.push(3);     // được: vẫn là cùng một mảng
+// ds = [];     // Lỗi: gán lại
+```
+
+Tên biến phân biệt hoa thường, bắt đầu bằng chữ, `_` hoặc `$`, và theo quy ước `camelCase`: `tongTien`, `soLuongHocVien`.
+
+## Các kiểu dữ liệu nguyên thủy
+
+| Kiểu | Ví dụ | Ghi chú |
+| --- | --- | --- |
+| `number` | `42`, `3.14`, `-7` | Một kiểu số cho cả nguyên và thực |
+| `string` | `"chào"`, `'chào'`, `` `chào` `` | Chuỗi ký tự |
+| `boolean` | `true`, `false` | Đúng hoặc sai |
+| `undefined` | `undefined` | Biến khai báo nhưng chưa có giá trị |
+| `null` | `null` | "Không có giá trị", do bạn chủ ý đặt |
+| `bigint` | `12345678901234567890n` | Số nguyên rất lớn |
+| `symbol` | `Symbol("id")` | Định danh duy nhất, ít dùng hằng ngày |
+
+Toán tử `typeof` cho biết kiểu:
+
+```js
+typeof 42;          // "number"
+typeof "chào";      // "string"
+typeof true;        // "boolean"
+typeof undefined;   // "undefined"
+typeof null;        // "object"  <-- lỗi lịch sử của ngôn ngữ, null KHÔNG phải đối tượng
+typeof [1, 2];      // "object"  (mảng cũng là đối tượng; kiểm tra bằng Array.isArray)
+typeof function () {}; // "function"
+```
+
+## Số và những điều bất ngờ
+
+```js
+0.1 + 0.2;           // 0.30000000000000004
+0.1 + 0.2 === 0.3;   // false
+```
+
+Đây không phải lỗi của JavaScript mà của cách máy tính lưu số thực nhị phân (ngôn ngữ nào cũng vậy). Khi so sánh số thực, so sánh với một sai số nhỏ, và với **tiền** nên tính bằng đơn vị nhỏ nhất (đồng, xu) dưới dạng số nguyên.
+
+```js
+Math.abs(0.1 + 0.2 - 0.3) < Number.EPSILON; // true
+
+10 / 3;              // 3.3333333333333335
+10 % 3;              // 1   (phần dư)
+2 ** 10;             // 1024 (luỹ thừa)
+Math.round(2.5);     // 3
+Math.floor(-1.5);    // -2
+```
+
+Hai giá trị đặc biệt: `NaN` (không phải số, ví dụ `Number("abc")`) và `Infinity`. `NaN` không bằng chính nó, hãy kiểm tra bằng `Number.isNaN(x)`.
+
+## Chuỗi
+
+```js
+const ho = "Nguyễn";
+const ten = "Lan";
+
+// Template literal: nối chuỗi dễ đọc, có thể chứa biểu thức và nhiều dòng
+const cau = `Xin chào ${ho} ${ten}, bạn có ${2 + 3} thông báo.`;
+// "Xin chào Nguyễn Lan, bạn có 5 thông báo."
+
+ten.length;                // 3
+ten.toUpperCase();         // "LAN"
+"  chào  ".trim();         // "chào"
+"a,b,c".split(",");        // ["a", "b", "c"]
+"JavaScript".includes("Script"); // true
+"JavaScript".slice(0, 4);  // "Java"
+```
+
+Chuỗi **bất biến**: mọi phương thức trả về chuỗi mới, không sửa chuỗi cũ.
+
+## Chuyển đổi kiểu
+
+JavaScript tự đổi kiểu ở nhiều chỗ, và đôi khi theo cách gây bất ngờ:
+
+```js
+"5" + 3;      // "53"  (+ với chuỗi thì nối chuỗi)
+"5" - 3;      // 2     (- chỉ có nghĩa với số nên đổi chuỗi sang số)
+"5" * "2";    // 10
+true + 1;     // 2
+[] + {};      // "[object Object]"
+```
+
+Cách an toàn: **tự đổi kiểu một cách rõ ràng**.
+
+```js
+Number("42");        // 42
+Number("42px");      // NaN
+parseInt("42px", 10); // 42
+String(123);         // "123"
+Boolean("");         // false
+```
+
+Giá trị khi đổi sang boolean:
+
+- **Falsy** (coi là sai): `false`, `0`, `""`, `null`, `undefined`, `NaN`, `0n`.
+- Mọi giá trị còn lại là **truthy**, kể cả `"0"`, `"false"`, `[]` và `{}`.
+
+## So sánh bằng
+
+```js
+5 == "5";    // true   (== đổi kiểu rồi mới so sánh)
+5 === "5";   // false  (=== so cả kiểu lẫn giá trị)
+null == undefined;  // true
+null === undefined; // false
+```
+
+Luôn dùng `===` và `!==`. Chúng cho kết quả dễ đoán, không phụ thuộc vào bộ quy tắc đổi kiểu phức tạp của `==`.
+
+## Thử ngay trong trang
+
+<Demo
+  height={150}
+  scripts
+  caption="Mã JavaScript chạy thật trong khung này"
+  html={`<p id="kq"></p>
+<script>
+const ten = "Lan";
+let diem = 8;
+document.getElementById("kq").textContent =
+  "Xin chào " + ten + ", điểm " + diem + ". 0.1 + 0.2 = " + (0.1 + 0.2);
+</script>`}
+/>
+
+## Lỗi thường gặp
+
+- **Dùng `var`** hoặc quên khai báo, tạo biến toàn cục ngoài ý muốn.
+- **Dùng `==`** rồi bị đổi kiểu ngầm.
+- **Cộng chuỗi với số** (giá trị từ `input` luôn là chuỗi): `"5" + 3` ra `"53"`. Đổi sang `Number` trước khi tính.
+- **So sánh số thực bằng `===`**.
+- **Kiểm tra `typeof x === "object"` để tìm đối tượng**: `null` cũng cho kết quả này.
+
+## Tóm tắt
+
+- Mặc định `const`, cần gán lại thì `let`, tránh `var`.
+- Kiểu nguyên thủy: `number`, `string`, `boolean`, `undefined`, `null`, `bigint`, `symbol`.
+- `0.1 + 0.2 !== 0.3`: số thực nhị phân có sai số.
+- Dùng template literal để tạo chuỗi; chuỗi bất biến.
+- Luôn so sánh bằng `===`, và đổi kiểu một cách tường minh.

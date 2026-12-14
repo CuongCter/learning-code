@@ -1,0 +1,177 @@
+Mọi lập trình viên đều viết code lỗi mỗi ngày. Khác biệt giữa người mới và người có kinh nghiệm không phải là ít lỗi hơn, mà là **tìm ra nguyên nhân nhanh hơn**. Bài này dạy cách đọc thông báo lỗi, bắt lỗi trong code và dùng công cụ gỡ lỗi của trình duyệt.
+
+## Ba loại lỗi
+
+| Loại | Khi nào xảy ra | Ví dụ |
+| --- | --- | --- |
+| Lỗi cú pháp (syntax) | Trước khi chạy: code viết sai ngữ pháp | Thiếu dấu ngoặc đóng |
+| Lỗi lúc chạy (runtime) | Khi chạy: thao tác không thể thực hiện | Gọi hàm trên `undefined` |
+| Lỗi logic | Chạy bình thường nhưng ra kết quả sai | Dùng `<=` thay `<` |
+
+Lỗi logic khó nhất vì **không có thông báo nào cả**. Bạn phải tự phát hiện bằng cách kiểm tra kết quả.
+
+## Đọc thông báo lỗi
+
+```js
+const nguoiDung = { ten: "Lan" };
+console.log(nguoiDung.diaChi.thanhPho);
+// TypeError: Cannot read properties of undefined (reading 'thanhPho')
+//     at hienThi (app.js:12:30)
+//     at main (app.js:20:3)
+```
+
+Đọc từ trên xuống:
+
+1. **Loại lỗi**: `TypeError` (dùng giá trị sai kiểu).
+2. **Thông điệp**: "không đọc được `thanhPho` của `undefined`", nghĩa là `nguoiDung.diaChi` là `undefined`.
+3. **Stack trace**: chuỗi lời gọi. Dòng đầu là nơi lỗi xảy ra (`app.js` dòng 12), các dòng dưới là ai đã gọi nó.
+
+Các loại lỗi thường gặp:
+
+- `ReferenceError`: dùng biến chưa khai báo (`x is not defined`).
+- `TypeError`: gọi thứ không phải hàm, đọc thuộc tính của `null` hoặc `undefined`.
+- `SyntaxError`: sai cú pháp, JSON không hợp lệ.
+- `RangeError`: giá trị ngoài phạm vi, đệ quy quá sâu.
+
+Thói quen tốt nhất: **đọc kỹ thông báo trước khi làm bất cứ việc gì**. Phần lớn lỗi đã tự mô tả nguyên nhân.
+
+## try, catch, finally
+
+Bắt lỗi để chương trình không sập hẳn:
+
+```js
+function docCauHinh(chuoiJson) {
+  try {
+    return JSON.parse(chuoiJson);
+  } catch (loi) {
+    console.error("Cấu hình hỏng:", loi.message);
+    return {}; // giá trị dự phòng
+  } finally {
+    console.log("Đã thử đọc cấu hình"); // luôn chạy, dù lỗi hay không
+  }
+}
+
+docCauHinh('{"theme":"toi"}'); // { theme: "toi" }
+docCauHinh("{hỏng");           // in lỗi rồi trả về {}
+```
+
+Ba nguyên tắc dùng `try/catch`:
+
+1. **Chỉ bắt lỗi bạn biết xử lý.** Một `catch` rỗng nuốt lỗi và khiến bạn mất hàng giờ tìm sau này.
+2. **Bọc vùng nhỏ**, đúng chỗ có thể lỗi (đọc JSON, gọi mạng), không bọc cả chương trình.
+3. **Đừng dùng `try/catch` thay cho kiểm tra thông thường.** Nếu chỉ cần kiểm tra `if (x != null)` thì làm vậy.
+
+## Tự ném lỗi
+
+Khi nhận dữ liệu sai, hãy báo sớm và rõ ràng bằng `throw`:
+
+```js
+function chiaSo(a, b) {
+  if (b === 0) {
+    throw new Error("Không thể chia cho 0");
+  }
+  return a / b;
+}
+
+try {
+  chiaSo(10, 0);
+} catch (loi) {
+  console.log(loi.message); // Không thể chia cho 0
+}
+```
+
+Luôn ném đối tượng `Error` (hoặc lớp con) chứ không ném chuỗi, vì `Error` mang theo stack trace. Lỗi riêng của ứng dụng nên có lớp riêng:
+
+```js
+class LoiNhapLieu extends Error {
+  constructor(truong, thongDiep) {
+    super(thongDiep);
+    this.name = "LoiNhapLieu";
+    this.truong = truong;
+  }
+}
+
+try {
+  throw new LoiNhapLieu("email", "Email không hợp lệ");
+} catch (loi) {
+  if (loi instanceof LoiNhapLieu) {
+    console.log("Sửa ô " + loi.truong + ": " + loi.message);
+  } else {
+    throw loi; // lỗi lạ: ném tiếp, đừng nuốt
+  }
+}
+```
+
+## Gỡ lỗi bằng console
+
+```js
+console.log("diem =", diem);            // in giá trị
+console.table([{ ten: "Lan", diem: 9 }, { ten: "An", diem: 8 }]); // bảng dễ nhìn
+console.error("Có lỗi");                // màu đỏ, kèm stack trace
+console.time("sapXep");
+// ... đoạn code cần đo
+console.timeEnd("sapXep");              // sapXep: 1.2ms
+```
+
+`console.log` nhanh và đủ cho nhiều trường hợp, nhưng với lỗi phức tạp hãy dùng trình gỡ lỗi.
+
+## Trình gỡ lỗi (debugger) của trình duyệt
+
+Mở DevTools (F12), tab **Sources**:
+
+1. Mở file code, **bấm vào số dòng** để đặt **breakpoint** (điểm dừng).
+2. Thao tác trên trang để chạy tới dòng đó: chương trình **dừng lại**.
+3. Xem giá trị mọi biến ở khung **Scope** bên phải, hoặc rê chuột lên biến trong code.
+4. Dùng các nút để đi tiếp: **Step over** (chạy dòng này, qua dòng kế), **Step into** (chui vào hàm đang gọi), **Step out** (chạy xong hàm hiện tại).
+5. Xem khung **Call Stack** để biết ai đã gọi tới đây.
+
+Bạn cũng có thể chèn lệnh `debugger;` vào code, trình duyệt sẽ tự dừng ở đó khi DevTools đang mở.
+
+Tab **Network** cho thấy từng request: địa chỉ, mã trạng thái, thời gian, nội dung trả về. Khi dữ liệu không hiện ra, đây là chỗ đầu tiên cần nhìn.
+
+## Quy trình gỡ lỗi
+
+1. **Tái hiện** lỗi ổn định: các bước nào thì lỗi xảy ra?
+2. **Đọc** thông báo và dòng lỗi.
+3. **Đặt giả thuyết**: "Tôi nghĩ `diaChi` là `undefined` vì dữ liệu chưa tải xong."
+4. **Kiểm chứng giả thuyết** bằng `console.log` hoặc breakpoint, không đoán mò.
+5. **Sửa một chỗ**, chạy lại. Nếu chưa hết thì quay về bước 3.
+6. **Thu nhỏ**: nếu vẫn bí, cắt bỏ code cho tới khi còn ví dụ nhỏ nhất vẫn lỗi. Thường chỉ cần làm vậy là thấy nguyên nhân.
+
+## Thử ngay trong trang
+
+<Demo
+  height={170}
+  scripts
+  caption="Bắt lỗi JSON hỏng thay vì để trang sập"
+  html={`<pre id="kq" style="margin:0"></pre>
+<script>
+function docCauHinh(s) {
+  try {
+    return JSON.parse(s);
+  } catch (loi) {
+    return { loi: loi.name };
+  }
+}
+const kq = document.getElementById("kq");
+kq.textContent =
+  JSON.stringify(docCauHinh('{"theme":"toi"}')) + "\\n" +
+  JSON.stringify(docCauHinh("{hỏng"));
+</script>`}
+/>
+
+## Lỗi thường gặp
+
+- **`catch` rỗng** hoặc chỉ `console.log` rồi chạy tiếp như không có gì.
+- **Ném chuỗi** thay vì `Error`: mất stack trace.
+- **Sửa nhiều chỗ cùng lúc** rồi không biết chỗ nào có tác dụng.
+- **Đoán thay vì đo**: thêm một `console.log` rẻ hơn nhiều so với một giờ đoán.
+- **Bỏ qua cảnh báo màu vàng** trong console: nhiều cảnh báo là lỗi sắp xảy ra.
+
+## Tóm tắt
+
+- Ba loại lỗi: cú pháp, lúc chạy, logic; lỗi logic khó nhất vì không có thông báo.
+- Đọc kỹ thông báo và stack trace trước tiên.
+- `try/catch` chỉ để bắt lỗi bạn xử lý được; tự `throw new Error(...)` khi dữ liệu sai.
+- Dùng breakpoint trong DevTools để xem trạng thái thật của chương trình.
+- Gỡ lỗi là quy trình: tái hiện, giả thuyết, kiểm chứng, sửa một chỗ.

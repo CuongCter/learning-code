@@ -32,8 +32,9 @@ export default async function PracticePage({
         Luyện code {s.title}
       </h1>
       <p className="mt-2 max-w-prose text-sm text-muted">
-        Code chạy ngay trong trình duyệt. Kiểu TypeScript được bỏ đi trước khi chạy, nên các
-        kiểm tra đánh giá hành vi của code chứ không kiểm tra kiểu.
+        Code chạy ngay trong trình duyệt.
+        {s.id === "typescript" &&
+          " Kiểu TypeScript được bỏ đi trước khi chạy, nên các kiểm tra đánh giá hành vi của code chứ không kiểm tra kiểu."}
       </p>
       <div className="mt-10 space-y-10">
         {exercises.map((ex) => (
