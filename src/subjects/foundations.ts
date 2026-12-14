@@ -36,20 +36,6 @@ export const foundationOutlines = [
     ],
   }),
   outline({
-    id: "git",
-    title: "Git và GitHub",
-    description: "Lưu lịch sử code, làm việc nhóm bằng nhánh và pull request.",
-    icon: "GT",
-    color: BROWN,
-    kind: "foundation",
-    level: 1,
-    usedFor: ["Mọi lộ trình"],
-    stages: [
-      ["Một mình", "Commit và lịch sử", "Nhánh và merge", "Hoàn tác an toàn"],
-      ["Làm nhóm", "Remote và push", "Pull request và review", "Giải quyết xung đột"],
-    ],
-  }),
-  outline({
     id: "mang-http",
     title: "Mạng và HTTP",
     description: "Dữ liệu đi từ trình duyệt đến máy chủ như thế nào: IP, DNS, TCP, HTTP, HTTPS.",

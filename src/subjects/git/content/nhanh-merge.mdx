@@ -1,0 +1,110 @@
+**Nhánh** (branch) cho phép bạn làm một tính năng hay sửa một lỗi tách biệt khỏi phần còn lại, thử nghiệm thoải mái, rồi gộp vào khi đã chắc. Đây là tính năng khiến Git được dùng ở mọi nhóm phần mềm.
+
+## Nhánh là gì
+
+Nhánh chỉ là một **con trỏ có tên** trỏ tới một commit. Tạo nhánh gần như tức thì và gần như không tốn dung lượng. Nhánh mặc định thường là `main`. `HEAD` là con trỏ cho biết bạn đang đứng ở nhánh nào.
+
+```text
+main:    A --- B --- C
+                      \
+tinh-nang:             D --- E
+```
+
+Từ commit C, nhánh `tinh-nang` có thêm D và E mà `main` chưa có.
+
+## Lệnh làm việc với nhánh
+
+```bash
+git branch                      # liệt kê nhánh, dấu * là nhánh hiện tại
+git switch -c tim-kiem          # tạo nhánh mới và chuyển sang nó
+git switch main                 # chuyển về main
+git branch -d tim-kiem          # xoá nhánh đã gộp xong
+```
+
+(`git checkout` làm được các việc này và cũ hơn; `git switch` rõ nghĩa hơn cho người mới.)
+
+Quy trình tiêu biểu:
+
+```bash
+git switch main
+git switch -c sua-loi-gio-hang   # nhánh riêng cho một việc
+# ...sửa code, kiểm thử...
+git add .
+git commit -m "Sửa tổng tiền khi giỏ hàng rỗng"
+git switch main
+git merge sua-loi-gio-hang       # gộp vào main
+git branch -d sua-loi-gio-hang
+```
+
+Đặt tên nhánh ngắn và nói rõ việc: `feat/tim-kiem`, `fix/gio-hang-rong`.
+
+## Merge: gộp lịch sử
+
+`git merge nhanh-khac` gộp các thay đổi của `nhanh-khac` vào nhánh bạn đang đứng. Có hai dạng:
+
+**Fast-forward**: khi `main` chưa có gì mới kể từ lúc tách nhánh, Git chỉ việc dời con trỏ `main` lên phía trước; không tạo commit mới.
+
+```text
+trước:  main: A - B        tinh-nang: A - B - C - D
+sau:    main: A - B - C - D
+```
+
+**Merge commit**: khi cả hai nhánh đều có commit mới, Git tạo một **commit gộp** có hai cha.
+
+```text
+main:     A - B - E ----- M
+              \         /
+tinh-nang:     C - D --
+```
+
+Lịch sử giữ nguyên hình dạng nhánh, trung thực với những gì đã xảy ra.
+
+## Rebase: kể lại lịch sử thẳng hàng
+
+`git rebase main` (khi đứng ở nhánh tính năng) lấy các commit của nhánh bạn và **phát lại** lên đầu `main` mới nhất, tạo lịch sử một đường thẳng.
+
+```bash
+git switch tinh-nang
+git rebase main
+```
+
+| | merge | rebase |
+| --- | --- | --- |
+| Lịch sử | Giữ nguyên nhánh, có commit gộp | Thẳng, gọn |
+| Commit cũ | Không đổi | Được tạo lại với mã băm mới |
+| An toàn | Luôn an toàn | **Không** rebase nhánh đã chia sẻ cho người khác |
+
+Quy tắc vàng: **không viết lại lịch sử đã đẩy lên chỗ người khác đang dùng**. Rebase nhánh cá nhân của bạn thì ổn; rebase `main` thì không.
+
+## Xem sự khác biệt giữa nhánh
+
+```bash
+git log main..tinh-nang --oneline   # commit có ở tinh-nang mà main chưa có
+git diff main...tinh-nang           # thay đổi nhánh tính năng đã thêm
+git branch --merged                 # nhánh nào đã gộp vào nhánh hiện tại
+```
+
+## Làm việc dở dang: stash
+
+Đang sửa dở mà phải chuyển nhánh gấp để sửa lỗi khác? Cất tạm:
+
+```bash
+git stash                  # cất thay đổi chưa commit
+git switch main            # xử lý việc gấp
+git switch tinh-nang
+git stash pop              # lấy lại
+```
+
+## Lỗi thường gặp
+
+- **Quên chuyển nhánh** rồi commit nhầm vào `main`. Luôn nhìn `git status` hoặc dấu nhắc lệnh.
+- **Nhánh sống quá lâu** khiến merge đau đầu; hãy lấy `main` về thường xuyên và gộp sớm.
+- **Rebase nhánh dùng chung**: làm đồng đội bị lệch lịch sử.
+- **Không xoá nhánh đã gộp**: danh sách nhánh lộn xộn.
+
+## Tóm tắt
+
+- Nhánh là con trỏ nhẹ tới commit; tạo nhánh cho mỗi việc để tách biệt công việc.
+- `switch -c` tạo, `merge` gộp, `branch -d` xoá nhánh xong việc.
+- Merge giữ nguyên lịch sử (fast-forward hoặc commit gộp); rebase kể lại thẳng hàng nhưng đổi mã commit.
+- Không rebase những gì người khác đã dùng; dùng `stash` để cất việc dở.

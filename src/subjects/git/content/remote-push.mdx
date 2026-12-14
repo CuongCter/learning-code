@@ -1,0 +1,102 @@
+Đến giờ mọi thứ nằm trên máy bạn. **Remote** là bản sao kho đặt ở nơi khác, thường là GitHub, để sao lưu và cộng tác. Bài này nói cách kết nối, đẩy và kéo code.
+
+## Remote và GitHub
+
+- **Git** là công cụ dòng lệnh quản lý phiên bản, chạy cục bộ.
+- **GitHub** (hoặc GitLab, Bitbucket) là dịch vụ lưu kho Git trên mạng, thêm tính năng như pull request, issue, kiểm tra tự động.
+
+Remote mặc định hay đặt tên là `origin`.
+
+## Hai cách có kho trên máy
+
+**Có sẵn kho trên GitHub:** nhân bản về.
+
+```bash
+git clone https://github.com/ten-ban/blog.git
+cd blog
+```
+
+`clone` tải toàn bộ lịch sử và tự đặt `origin`.
+
+**Có kho cục bộ, muốn đưa lên:** tạo kho trống trên GitHub rồi nối vào.
+
+```bash
+git remote add origin https://github.com/ten-ban/blog.git
+git remote -v                       # kiểm tra địa chỉ
+git push -u origin main             # đẩy lần đầu, nhớ liên kết
+```
+
+Cờ `-u` ghi nhớ nhánh `main` cục bộ theo dõi `origin/main`, nên về sau chỉ cần `git push`.
+
+## Xác thực khi đẩy
+
+GitHub không chấp nhận mật khẩu thường khi dùng Git qua HTTPS. Hai cách phổ biến:
+
+- **SSH key**: tạo cặp khoá trên máy, thêm khoá công khai vào GitHub, dùng địa chỉ dạng `git@github.com:ten-ban/blog.git`.
+- **Token cá nhân** hoặc trình quản lý thông tin đăng nhập của Git (Git Credential Manager).
+
+Khoá riêng và token là bí mật: đừng commit, đừng dán vào chat.
+
+## Chu trình đồng bộ hằng ngày
+
+```bash
+git pull                  # lấy commit mới từ origin và gộp vào nhánh hiện tại
+# ...làm việc, commit...
+git push                  # đẩy commit của bạn lên origin
+```
+
+Chi tiết hơn:
+
+| Lệnh | Việc làm |
+| --- | --- |
+| `git fetch` | Tải thông tin mới về nhưng **chưa** đổi code của bạn |
+| `git pull` | `fetch` rồi gộp (mặc định merge; có thể cấu hình rebase) |
+| `git push` | Đẩy commit cục bộ lên remote |
+| `git status` | Cho biết nhánh bạn trước hay sau remote bao nhiêu commit |
+
+Thói quen tốt: **`git pull` trước khi bắt đầu việc và trước khi `push`**, để tránh bị từ chối.
+
+## Khi push bị từ chối
+
+```text
+! [rejected]  main -> main (fetch first)
+```
+
+Nghĩa là remote có commit mà bạn chưa có. Cách xử lý đúng: `git pull` (giải quyết xung đột nếu có), kiểm tra, rồi `git push` lại. Đừng vội `push --force`, vì nó ghi đè lịch sử của người khác.
+
+Nếu bắt buộc phải đẩy đè sau khi rebase nhánh cá nhân, dùng `git push --force-with-lease`: nó từ chối nếu có ai đó đã đẩy thêm trong lúc đó.
+
+## Nhánh trên remote
+
+```bash
+git push -u origin feat/tim-kiem      # đẩy nhánh mới lên
+git branch -r                         # liệt kê nhánh remote
+git switch feat/tim-kiem              # nhánh remote có sẵn: Git tự tạo nhánh cục bộ theo dõi
+git push origin --delete feat/tim-kiem
+```
+
+## Fork
+
+Với dự án không thuộc về bạn (mã nguồn mở), bạn **fork** để có bản sao riêng trên tài khoản mình, sửa ở đó rồi gửi đề xuất về dự án gốc bằng pull request (bài kế tiếp). Thường thêm remote thứ hai tên `upstream` trỏ về kho gốc để cập nhật:
+
+```bash
+git remote add upstream https://github.com/chu-du-an/goc.git
+git fetch upstream
+git merge upstream/main
+```
+
+## Lỗi thường gặp
+
+- **Push thẳng lên `main`** trong nhóm có quy định dùng pull request.
+- **`push --force` bừa**: xoá commit của đồng đội.
+- **Commit bí mật rồi đẩy lên GitHub công khai**: coi như đã lộ.
+- **Không `pull` trước khi làm**: dẫn tới xung đột lớn.
+- **Địa chỉ remote sai** (`git remote -v` để kiểm tra).
+
+## Tóm tắt
+
+- Remote là bản sao kho trên mạng (thường `origin`); GitHub là nơi lưu và cộng tác.
+- `clone` để lấy về, `remote add` rồi `push -u` để đưa lên.
+- Chu trình: `pull`, làm việc, `commit`, `push`; `fetch` chỉ tải thông tin.
+- Push bị từ chối thì `pull` trước; tránh `--force`, nếu cần dùng `--force-with-lease`.
+- Fork và `upstream` dùng khi đóng góp cho dự án người khác.

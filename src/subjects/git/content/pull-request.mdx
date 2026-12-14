@@ -1,0 +1,94 @@
+**Pull request** (PR) là lời đề nghị "hãy gộp nhánh của tôi vào nhánh chính", kèm chỗ để mọi người xem, bình luận và chạy kiểm tra tự động trước khi gộp. Đây là cách phần lớn nhóm phần mềm giữ chất lượng code.
+
+## Quy trình một PR
+
+1. Tạo nhánh từ `main` mới nhất.
+2. Commit nhỏ, rõ ràng trên nhánh đó.
+3. Đẩy nhánh lên GitHub.
+4. Mở pull request nhắm vào `main`.
+5. Chạy kiểm tra tự động (CI), người khác review.
+6. Sửa theo góp ý, đẩy thêm commit (PR tự cập nhật).
+7. Được chấp thuận thì gộp, rồi xoá nhánh.
+
+```bash
+git switch main && git pull
+git switch -c feat/loc-theo-mon
+# ...làm việc, commit...
+git push -u origin feat/loc-theo-mon
+# mở PR trên GitHub, hoặc dùng GitHub CLI:
+gh pr create --title "Thêm bộ lọc theo môn" --body "Mô tả thay đổi..."
+```
+
+## Viết PR dễ review
+
+Người review cần hiểu nhanh. Một mô tả tốt có:
+
+- **Làm gì và vì sao**: vấn đề cần giải quyết, liên kết tới issue.
+- **Thay đổi chính** ở mức cao, để họ biết nên đọc gì trước.
+- **Cách kiểm tra**: lệnh chạy, ảnh chụp màn hình với thay đổi giao diện.
+- **Điều cần chú ý**: chỗ bạn chưa chắc, quyết định có đánh đổi.
+
+Giữ PR **nhỏ** (vài trăm dòng trở xuống, một mục đích). PR hàng nghìn dòng thường bị duyệt qua loa hoặc nằm chờ rất lâu. Việc lớn nên chia thành nhiều PR nối nhau.
+
+## Làm người review
+
+Review không phải bắt lỗi chính tả hay thể hiện hơn thua. Hãy hỏi:
+
+- Code có làm đúng việc đã mô tả không? Có trường hợp biên nào bị bỏ sót (rỗng, `null`, lỗi mạng)?
+- Có test cho hành vi mới không? Test có thực sự kiểm tra điều quan trọng?
+- Dễ đọc và dễ bảo trì không: tên rõ, hàm ngắn, không lặp?
+- Có vấn đề bảo mật hay hiệu năng (bí mật bị commit, truy vấn trong vòng lặp)?
+
+Cách góp ý tốt:
+
+- **Nói về code, không về người**: "Hàm này đang làm hai việc, tách ra được không?" thay vì "bạn viết sai".
+- **Giải thích lý do** và đề xuất cụ thể.
+- Phân biệt **bắt buộc sửa** với **gợi ý** (ví dụ gắn nhãn "nit:" cho góp ý nhỏ).
+- Khen điều làm tốt.
+
+Là tác giả: đọc góp ý như thông tin, không phải công kích; trả lời từng ý (đã sửa, hoặc giải thích vì sao giữ nguyên); đừng im lặng đẩy commit mà không phản hồi.
+
+## Kiểm tra tự động và bảo vệ nhánh
+
+Kho chuyên nghiệp bật **bảo vệ nhánh** `main`:
+
+- Không cho push thẳng, bắt buộc qua PR.
+- Cần ít nhất một người chấp thuận.
+- Cần CI (build, lint, test) đạt mới được gộp.
+
+Nhờ vậy `main` luôn ở trạng thái chạy được.
+
+## Cách gộp PR
+
+GitHub cho ba lựa chọn:
+
+| Cách | Kết quả | Hợp khi |
+| --- | --- | --- |
+| **Merge commit** | Giữ mọi commit và thêm commit gộp | Muốn giữ nguyên lịch sử |
+| **Squash and merge** | Nén cả PR thành một commit | Nhánh có nhiều commit nháp, muốn lịch sử `main` gọn |
+| **Rebase and merge** | Phát lại từng commit thẳng hàng | Commit đã sạch và có ý nghĩa riêng |
+
+Nhóm thường chọn một cách và dùng nhất quán.
+
+## Đóng góp cho dự án mã nguồn mở
+
+1. Fork kho, clone bản fork về.
+2. Đọc `CONTRIBUTING.md` và chọn issue được gắn nhãn dễ cho người mới (`good first issue`).
+3. Tạo nhánh, sửa, thêm test, đẩy lên fork.
+4. Mở PR từ fork sang kho gốc, mô tả rõ, kiên nhẫn chờ phản hồi.
+
+## Lỗi thường gặp
+
+- **PR quá lớn hoặc trộn nhiều việc**.
+- **Mô tả trống**: người review phải đoán.
+- **Tự gộp mà không ai xem** trong nhóm yêu cầu review.
+- **Phản ứng phòng thủ** với góp ý, hoặc review chỉ bằng "LGTM" mà không đọc.
+- **Để nhánh cũ lệch xa `main`**: cập nhật bằng cách merge hoặc rebase `main` vào nhánh trước khi gộp.
+
+## Tóm tắt
+
+- PR là đề nghị gộp nhánh, kèm review và kiểm tra tự động.
+- Giữ PR nhỏ, mô tả rõ làm gì, vì sao, kiểm tra thế nào.
+- Review tập trung vào đúng đắn, test, dễ đọc, bảo mật; góp ý lịch sự và cụ thể.
+- Bảo vệ nhánh `main` bằng yêu cầu PR, review và CI.
+- Chọn một kiểu gộp (merge, squash, rebase) và dùng nhất quán.

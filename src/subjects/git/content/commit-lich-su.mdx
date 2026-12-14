@@ -1,0 +1,108 @@
+Git là hệ thống **quản lý phiên bản**: nó ghi lại từng bước thay đổi của dự án để bạn xem lại, so sánh và quay về bất kỳ lúc nào. Thay vì lưu `baitap_final_final2.zip`, bạn có một lịch sử gọn gàng, mỗi mốc có lời giải thích.
+
+## Cài đặt và thiết lập lần đầu
+
+Kiểm tra đã cài Git chưa, rồi khai báo danh tính (xuất hiện trong mọi commit):
+
+```bash
+git --version
+git config --global user.name "Nguyen Van A"
+git config --global user.email "ban@example.com"
+git config --global init.defaultBranch main
+```
+
+Cờ `--global` lưu cho cả máy; bỏ nó đi thì chỉ áp dụng cho dự án hiện tại.
+
+## Ba vùng của Git
+
+Hiểu mô hình này là hiểu một nửa Git:
+
+| Vùng | Là gì |
+| --- | --- |
+| **Working directory** (thư mục làm việc) | File thật bạn đang sửa |
+| **Staging area** (vùng chuẩn bị) | Những thay đổi bạn đã chọn để đưa vào commit kế tiếp |
+| **Repository** (kho) | Lịch sử các commit đã lưu, nằm trong thư mục ẩn `.git` |
+
+Luồng quen thuộc: sửa file → `git add` (đưa vào vùng chuẩn bị) → `git commit` (lưu vào kho).
+
+## Vòng làm việc cơ bản
+
+```bash
+git init                      # biến thư mục hiện tại thành kho Git
+git status                    # xem file nào đổi, file nào đã chuẩn bị
+git add index.html            # chuẩn bị một file
+git add .                     # chuẩn bị mọi thay đổi trong thư mục này
+git commit -m "Thêm trang chủ"
+git log --oneline             # xem lịch sử gọn
+```
+
+Một ví dụ chạy từ đầu:
+
+```bash
+mkdir blog && cd blog
+git init
+echo "# Blog của tôi" > README.md
+git status
+git add README.md
+git commit -m "Tạo README"
+echo "Bài đầu tiên" >> README.md
+git diff
+git add README.md
+git commit -m "Thêm bài đầu tiên"
+git log --oneline
+```
+
+`git status` đầu tiên báo `README.md` là file chưa theo dõi (untracked). `git diff` cho thấy từng dòng thêm hoặc bớt trước khi bạn commit. Kết quả `git log --oneline` có hai dòng, mỗi dòng là mã băm ngắn kèm thông điệp.
+
+## Commit là gì
+
+Mỗi commit là một **ảnh chụp toàn bộ dự án** tại thời điểm đó, kèm tác giả, thời gian, thông điệp, và con trỏ tới commit cha. Commit được nhận diện bằng mã băm SHA như `a1b2c3d`; không có hai commit trùng mã. Vì mỗi commit trỏ về commit trước nên chúng tạo thành một chuỗi (thực ra là đồ thị) lịch sử.
+
+## Viết thông điệp commit tốt
+
+Người đọc là đồng đội và chính bạn sau ba tháng:
+
+- **Dòng đầu ngắn** (dưới khoảng 50 đến 70 ký tự), nói **làm gì**: "Sửa lỗi tính tổng giỏ hàng", không phải "sửa lỗi".
+- Nếu cần, để một dòng trống rồi giải thích **vì sao**.
+- **Một commit một ý.** Đừng gộp "sửa lỗi đăng nhập, đổi màu nút, nâng cấp thư viện" vào một lần. Commit nhỏ dễ xem lại, dễ hoàn tác.
+- Nhiều nhóm theo quy ước như Conventional Commits: `feat: thêm tìm kiếm`, `fix: sửa lỗi phân trang`, `docs: cập nhật README`.
+
+## Xem lịch sử và thay đổi
+
+```bash
+git log                        # đầy đủ
+git log --oneline --graph      # có đồ thị nhánh
+git show a1b2c3d               # nội dung một commit
+git diff                       # thay đổi chưa chuẩn bị
+git diff --staged              # thay đổi đã chuẩn bị, sắp commit
+git blame README.md            # ai sửa từng dòng, vào commit nào
+```
+
+## .gitignore: những thứ không bao giờ commit
+
+Tạo file `.gitignore` liệt kê mẫu tên cần bỏ qua:
+
+```text
+node_modules/
+dist/
+.env
+*.log
+.DS_Store
+```
+
+Đừng commit: thư viện tải về (`node_modules`), file build, và nhất là **bí mật** như `.env`, khoá API, mật khẩu. Đã lỡ commit bí mật thì coi như lộ: phải đổi khoá, vì xoá commit sau đó không xoá được lịch sử đã đẩy đi.
+
+## Lỗi thường gặp
+
+- **Quên `git add`** nên commit trống hoặc thiếu file; `git status` trước khi commit luôn đáng giá.
+- **`git add .` kéo theo file không muốn commit**: kiểm tra `git status` và `.gitignore`.
+- **Thông điệp "update", "fix", "abc"**: vô nghĩa khi tra lịch sử.
+- **Chưa khai báo `user.name` và `user.email`**: commit mang danh tính sai.
+
+## Tóm tắt
+
+- Git ghi lại lịch sử dự án dưới dạng chuỗi commit; mỗi commit là một ảnh chụp có thông điệp.
+- Ba vùng: thư mục làm việc, vùng chuẩn bị, kho. Luồng `add` rồi `commit`.
+- `status`, `diff`, `log` giúp bạn luôn biết mình đang ở đâu.
+- Commit nhỏ, một ý, thông điệp nói rõ làm gì.
+- `.gitignore` chặn file sinh ra và đặc biệt là bí mật khỏi kho.

@@ -1,0 +1,126 @@
+**Xung đột** (conflict) xảy ra khi hai nhánh sửa **cùng chỗ** của cùng một file và Git không biết nên giữ phiên bản nào. Nó là chuyện bình thường trong làm việc nhóm, không phải dấu hiệu bạn làm sai. Biết xử lý bình tĩnh là kỹ năng cần có.
+
+## Khi nào xung đột xảy ra
+
+Git gộp tự động được nếu hai nhánh sửa những vùng khác nhau của file. Xung đột chỉ xuất hiện khi:
+
+- Cả hai sửa **cùng dòng** theo cách khác nhau.
+- Một bên sửa file, bên kia xoá hoặc đổi tên nó.
+
+Xung đột thường nổi lên khi `git merge`, `git pull`, `git rebase` hoặc `git stash pop`.
+
+## Nhận diện
+
+```bash
+git merge feat/doi-mau
+# Auto-merging style.css
+# CONFLICT (content): Merge conflict in style.css
+# Automatic merge failed; fix conflicts and then commit the result.
+
+git status
+# both modified:   style.css
+```
+
+Mở file bị xung đột, bạn thấy các dấu hiệu Git chèn vào:
+
+```css
+.nut {
+<<<<<<< HEAD
+  background: #0e7490;
+=======
+  background: #be123c;
+>>>>>>> feat/doi-mau
+  color: white;
+}
+```
+
+- Từ `<<<<<<< HEAD` đến `=======`: phiên bản ở **nhánh hiện tại** của bạn.
+- Từ `=======` đến `>>>>>>>`: phiên bản từ **nhánh đang gộp vào**.
+
+## Các bước xử lý
+
+1. **Đừng hoảng.** `git status` liệt kê file cần xử lý; nếu muốn bỏ cuộc, `git merge --abort` đưa mọi thứ về trước khi gộp.
+2. **Mở từng file xung đột** và quyết định: giữ bên này, giữ bên kia, hoặc kết hợp cả hai. Đây là quyết định về **ý nghĩa**, nên đôi khi cần hỏi người viết đoạn kia.
+3. **Xoá hết dấu** `<<<<<<<`, `=======`, `>>>>>>>` và để lại đúng nội dung cuối cùng:
+
+```css
+.nut {
+  background: #be123c;
+  color: white;
+}
+```
+
+4. **Chạy lại và kiểm thử.** Code gộp xong có thể vẫn hỏng dù không còn dấu xung đột, nhất là khi hai bên sửa logic liên quan.
+5. **Đánh dấu đã giải quyết và hoàn tất:**
+
+```bash
+git add style.css
+git merge --continue     # hoặc git commit nếu đang merge
+# với rebase: git rebase --continue
+```
+
+## Công cụ hỗ trợ
+
+- Trình soạn thảo như VS Code hiển thị các nút "Accept Current", "Accept Incoming", "Accept Both" và so sánh hai bên.
+- `git mergetool` mở công cụ ba cột (của bạn, của họ, bản gốc chung).
+- Lấy nguyên một phiên bản của cả file khi chắc chắn:
+
+```bash
+git checkout --ours style.css      # giữ bản của nhánh hiện tại
+git checkout --theirs style.css    # lấy bản từ nhánh kia
+```
+
+Cẩn thận: trong `rebase`, ý nghĩa của "ours" và "theirs" bị đảo (ours là nhánh đang phát lại lên, tức nhánh đích). Với file quan trọng hãy mở ra đọc.
+
+## Xung đột trong rebase
+
+Rebase phát lại từng commit nên bạn có thể phải giải quyết **nhiều lần**, mỗi commit một lần:
+
+```bash
+git rebase main
+# CONFLICT ... sửa file ...
+git add style.css
+git rebase --continue
+# nếu muốn thoát hẳn:
+git rebase --abort
+```
+
+## Giảm xung đột từ gốc
+
+- **Lấy `main` về thường xuyên** (`git pull`, hoặc merge `main` vào nhánh) để chênh lệch nhỏ.
+- **Giữ nhánh ngắn hạn** và PR nhỏ.
+- **Tách file và hàm theo trách nhiệm**; file khổng lồ ai cũng sửa là nguồn xung đột.
+- **Dùng công cụ định dạng chung** (Prettier, ESLint) để khỏi xung đột vì dấu cách và xuống dòng.
+- **Trao đổi** với đồng đội khi cùng sửa một vùng.
+- Với file sinh tự động như `package-lock.json`: chọn một bản rồi chạy lại lệnh tạo file, đừng sửa tay.
+
+## Ví dụ từ đầu đến cuối
+
+```bash
+git switch main && git pull
+git switch feat/doi-mau
+git merge main                  # lấy thay đổi mới của main vào nhánh mình
+# CONFLICT in style.css
+# mở style.css, chọn nội dung đúng, xoá dấu
+npm test                        # kiểm tra vẫn chạy
+git add style.css
+git commit                      # chấp nhận thông điệp merge có sẵn
+git push
+```
+
+Giải quyết xung đột **trên nhánh của bạn** rồi mới gộp vào `main` giữ `main` sạch.
+
+## Lỗi thường gặp
+
+- **Để sót dấu `<<<<<<<` trong code** và commit: build lỗi. Tìm bằng `git grep "<<<<<<<"` trước khi commit.
+- **Chọn bừa một bên** làm mất công sức người khác.
+- **Không kiểm thử sau khi gộp**.
+- **Hoảng và `reset --hard`**: mất công sức; `merge --abort` an toàn hơn.
+- **Xung đột lặp đi lặp lại** ở cùng chỗ: dấu hiệu cần trao đổi hoặc tổ chức lại code.
+
+## Tóm tắt
+
+- Xung đột xảy ra khi hai nhánh sửa cùng chỗ; nó bình thường, không đáng sợ.
+- Dấu `<<<<<<<`, `=======`, `>>>>>>>` ngăn cách hai phiên bản; bạn quyết định nội dung cuối và xoá dấu.
+- Sau khi sửa: kiểm thử, `git add`, rồi `merge --continue` hoặc `rebase --continue`; muốn bỏ thì `--abort`.
+- Giảm xung đột bằng nhánh ngắn, cập nhật `main` thường xuyên, định dạng chung và trao đổi.

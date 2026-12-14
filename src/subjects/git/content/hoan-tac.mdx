@@ -1,0 +1,99 @@
+Sai lầm là chuyện thường: commit nhầm file, gõ sai thông điệp, sửa hỏng thứ đang chạy. Git cho nhiều cách quay lại, nhưng mỗi cách an toàn ở mức khác nhau. Bài này giúp bạn chọn đúng lệnh cho đúng tình huống.
+
+## Nguyên tắc chọn lệnh
+
+Trước tiên hỏi: thay đổi đang ở đâu?
+
+| Tình huống | Lệnh |
+| --- | --- |
+| Sửa file nhưng chưa `add`, muốn bỏ | `git restore <file>` |
+| Đã `add`, muốn bỏ khỏi vùng chuẩn bị | `git restore --staged <file>` |
+| Vừa commit, thông điệp sai hoặc thiếu file | `git commit --amend` |
+| Commit đã đẩy lên chỗ chung, muốn huỷ tác dụng | `git revert <commit>` |
+| Commit **chỉ ở máy bạn**, muốn quay lui | `git reset` |
+
+Ghi nhớ một quy tắc: **chưa đẩy thì tự do sửa; đã đẩy thì chỉ thêm commit mới, không viết lại lịch sử.**
+
+## Bỏ thay đổi chưa commit
+
+```bash
+git restore style.css              # bỏ mọi sửa đổi chưa chuẩn bị của file
+git restore --staged style.css     # rút khỏi vùng chuẩn bị, giữ nguyên nội dung sửa
+git restore .                      # bỏ tất cả (cẩn thận)
+```
+
+`git restore <file>` **mất** thay đổi chưa commit vĩnh viễn: Git chưa từng lưu chúng. Kiểm tra bằng `git diff` trước khi chạy.
+
+## Sửa commit gần nhất
+
+Quên một file hoặc gõ sai thông điệp:
+
+```bash
+git add file-quen.js
+git commit --amend -m "Thêm tìm kiếm có lọc theo môn"
+```
+
+`--amend` thay commit cuối bằng một commit mới (mã băm đổi). Chỉ dùng khi **chưa đẩy**.
+
+## Huỷ tác dụng của commit cũ: revert
+
+`git revert` tạo một **commit mới** làm ngược lại thay đổi của commit chỉ định. Lịch sử giữ nguyên, nên an toàn cho nhánh đã chia sẻ.
+
+```bash
+git log --oneline
+# 9f8e7d6 Đổi thuật toán tính điểm   <- gây lỗi
+git revert 9f8e7d6
+```
+
+Kết quả: một commit "Revert ..." đưa mã nguồn về trạng thái trước commit lỗi, đồng đội vẫn kéo về bình thường.
+
+## Quay lui lịch sử: reset
+
+`git reset` di chuyển nhánh hiện tại về một commit cũ. Ba chế độ khác nhau ở chỗ xử lý thay đổi:
+
+| Lệnh | Con trỏ nhánh | Vùng chuẩn bị | Thư mục làm việc |
+| --- | --- | --- | --- |
+| `reset --soft <c>` | Về `c` | Giữ nguyên | Giữ nguyên |
+| `reset --mixed <c>` (mặc định) | Về `c` | Xoá | Giữ nguyên |
+| `reset --hard <c>` | Về `c` | Xoá | **Xoá, mất thay đổi** |
+
+```bash
+git reset --soft HEAD~1    # huỷ commit cuối, giữ code đã chuẩn bị để commit lại
+git reset --hard HEAD~3    # bỏ ba commit cuối và toàn bộ thay đổi: nguy hiểm
+```
+
+`HEAD~1` nghĩa là "một commit trước HEAD". `--hard` có thể làm mất công sức; đừng chạy khi chưa chắc, và **không dùng cho commit đã đẩy**.
+
+## Lưới an toàn: reflog
+
+Lỡ `reset --hard` mất commit? Git ghi nhật ký mọi lần HEAD di chuyển trong vài tuần:
+
+```bash
+git reflog
+# a1b2c3d HEAD@{0}: reset: moving to HEAD~3
+# 7e6f5d4 HEAD@{1}: commit: Thêm bộ lọc
+git reset --hard 7e6f5d4     # quay về trước cú reset
+```
+
+Miễn là commit từng tồn tại, thường vẫn tìm lại được qua `reflog`. Thay đổi **chưa từng commit** thì không.
+
+## Lấy lại một file từ quá khứ
+
+```bash
+git restore --source=HEAD~2 config.js     # lấy file như cách đây hai commit
+git show a1b2c3d:src/app.js               # chỉ xem nội dung, không đổi gì
+```
+
+## Lỗi thường gặp
+
+- **Chạy `reset --hard` hoặc `restore .` khi còn việc chưa commit**: mất công sức.
+- **`amend` hoặc `reset` commit đã đẩy** rồi buộc đẩy đè (`push --force`), phá lịch sử của đồng đội. Hãy dùng `revert`.
+- **Commit bí mật rồi chỉ revert**: bí mật vẫn nằm trong lịch sử; phải đổi khoá.
+- **Không biết `reflog` tồn tại** nên hoảng sợ khi lỡ tay.
+
+## Tóm tắt
+
+- Chọn lệnh theo vị trí thay đổi: chưa chuẩn bị, đã chuẩn bị, vừa commit, đã đẩy.
+- `restore` bỏ thay đổi chưa commit; `amend` sửa commit cuối khi chưa đẩy.
+- `revert` an toàn cho lịch sử chung; `reset` chỉ cho commit cục bộ, `--hard` xoá thay đổi.
+- `reflog` thường cứu được commit lỡ mất.
