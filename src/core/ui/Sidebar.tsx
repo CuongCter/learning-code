@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { CSSProperties } from "react";
 import { useAuth } from "@/core/auth/AuthProvider";
+import { useCards } from "@/core/srs/CardsProvider";
 import type { SubjectManifest } from "@/core/types";
 
 export type SidebarSubject = Pick<SubjectManifest, "id" | "title" | "icon" | "color">;
@@ -11,6 +12,7 @@ export type SidebarSubject = Pick<SubjectManifest, "id" | "title" | "icon" | "co
 export function Sidebar({ subjects }: { subjects: SidebarSubject[] }) {
   const pathname = usePathname();
   const { user, signOut } = useAuth();
+  const { dueKeys, ready } = useCards();
   const name = user?.displayName ?? user?.email ?? "";
 
   const itemClass = (active: boolean) =>
@@ -40,6 +42,15 @@ export function Sidebar({ subjects }: { subjects: SidebarSubject[] }) {
       >
         <Link href="/" className={itemClass(pathname === "/")}>
           Tổng quan
+        </Link>
+        <Link href="/review" className={itemClass(pathname.startsWith("/review"))}>
+          Ôn tập
+          {ready && dueKeys.length > 0 && (
+            <span className="rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-ink">
+              {dueKeys.length}
+              <span className="sr-only"> thẻ cần ôn</span>
+            </span>
+          )}
         </Link>
         <div className="hidden px-3 pt-6 pb-1 text-xs font-medium text-muted md:block">
           Môn học

@@ -9,5 +9,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     icon,
     color,
   }));
-  return <AppShell subjects={subjects}>{children}</AppShell>;
+  const cards = getSubjects().flatMap((s) =>
+    s.cards.map((c) => ({ subjectId: s.id, cardId: c.id })),
+  );
+  return (
+    <AppShell subjects={subjects} cards={cards}>
+      {children}
+    </AppShell>
+  );
 }

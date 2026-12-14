@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { getSubjects } from "@/core/registry";
+import { ReviewLine } from "@/core/ui/ReviewLine";
 import { StreakLine } from "@/core/ui/StreakLine";
 import { SubjectProgress } from "@/core/ui/SubjectProgress";
 
@@ -15,6 +16,7 @@ export default function Dashboard() {
         Mỗi môn là một cuốn riêng. Chọn một cuốn để học tiếp.
       </p>
       <StreakLine />
+      <ReviewLine />
 
       <ul className="mt-12 flex flex-wrap items-end gap-x-7 gap-y-10 border-b-[3px] border-ink/80 px-2 pb-0">
         {subjects.map((s, i) => (

@@ -16,9 +16,44 @@ export const typescript: SubjectManifest = {
   ],
   cards: [
     {
-      id: "c1",
+      id: "unknown-vs-any",
       front: "`unknown` khác `any` thế nào?",
       back: "`unknown` buộc phải thu hẹp kiểu trước khi dùng; `any` tắt kiểm tra kiểu.",
+    },
+    {
+      id: "type-erasure",
+      front: "Kiểu của TypeScript tồn tại lúc nào?",
+      back: "Chỉ lúc biên dịch. Khi chạy, code đã thành JavaScript thường và không còn kiểu.",
+    },
+    {
+      id: "inference",
+      front: "`const ten = \"Lan\"` có cần viết `: string` không?",
+      back: "Không. TypeScript suy luận kiểu từ giá trị gán. Chỉ viết kiểu khi cần ràng buộc rõ hơn.",
+    },
+    {
+      id: "optional-prop",
+      front: "Dấu `?` trong `{ email?: string }` nghĩa là gì?",
+      back: "Thuộc tính tuỳ chọn: có thể không tồn tại, giá trị có kiểu `string | undefined`.",
+    },
+    {
+      id: "union-literal",
+      front: "`type TrangThai = \"a\" | \"b\"` gọi là gì?",
+      back: "Union của các literal: giá trị chỉ được là một trong các chuỗi đã liệt kê.",
+    },
+    {
+      id: "interface-vs-type",
+      front: "Khi nào chỉ dùng được `type`, không dùng được `interface`?",
+      back: "Khi cần union (`A | B`), kiểu tuple hoặc kiểu suy ra từ biểu thức khác.",
+    },
+    {
+      id: "typeof-narrowing",
+      front: "Làm sao thu hẹp `unknown` về `string`?",
+      back: "Kiểm tra `typeof giaTri === \"string\"` rồi dùng trong nhánh `if` đó.",
+    },
+    {
+      id: "tsc-init",
+      front: "Lệnh nào tạo file `tsconfig.json`?",
+      back: "`npx tsc --init`",
     },
   ],
   quizzes: [
