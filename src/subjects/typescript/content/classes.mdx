@@ -1,0 +1,204 @@
+Class trong TypeScript là class của JavaScript cộng thêm kiểu và các bộ chỉnh phạm vi truy cập. Dù lập trình hàm và đối tượng trơn đang phổ biến, class vẫn xuất hiện nhiều trong Angular, NestJS, thư viện và mã hướng đối tượng, nên bạn cần đọc và viết được.
+
+## Class cơ bản
+
+```ts
+class TaiKhoan {
+  ten: string;
+  private soDu: number;
+
+  constructor(ten: string, soDuBanDau = 0) {
+    this.ten = ten;
+    this.soDu = soDuBanDau;
+  }
+
+  napTien(soTien: number): void {
+    if (soTien <= 0) throw new Error("Số tiền phải dương");
+    this.soDu += soTien;
+  }
+
+  xemSoDu(): number {
+    return this.soDu;
+  }
+}
+
+const tk = new TaiKhoan("Lan", 100);
+tk.napTien(50);
+console.log(tk.xemSoDu());   // 150
+tk.soDu = 9999;              // Lỗi: soDu là private
+```
+
+Thuộc tính phải được khai báo kiểu trong thân class (ở `strict`, phải được khởi tạo trong constructor hoặc có giá trị mặc định).
+
+## Rút gọn tham số trong constructor
+
+Thay vì khai báo thuộc tính rồi gán thủ công, đặt bộ chỉnh truy cập ngay ở tham số:
+
+```ts
+class SanPham {
+  constructor(
+    public ten: string,
+    public gia: number,
+    private readonly maNoiBo: string,
+  ) {}
+
+  hienThi(): string {
+    return this.ten + ": " + this.gia;
+  }
+}
+
+const sp = new SanPham("Bút", 5000, "X1");
+sp.ten;       // "Bút"
+sp.maNoiBo;   // Lỗi: private
+```
+
+Cách này loại bỏ rất nhiều code lặp.
+
+## Bộ chỉnh truy cập
+
+| Bộ chỉnh | Truy cập được từ |
+| --- | --- |
+| `public` (mặc định) | Mọi nơi |
+| `protected` | Class đó và class con |
+| `private` | Chỉ trong class đó |
+| `readonly` | Chỉ gán lúc khai báo hoặc trong constructor |
+
+Quan trọng: `private` của TypeScript chỉ được **kiểm tra lúc biên dịch**. Lúc chạy thuộc tính vẫn truy cập được. Muốn riêng tư thật sự ở runtime, JavaScript có cú pháp `#truongRieng`:
+
+```ts
+class Dem {
+  #n = 0;
+  tang() { return ++this.#n; }
+}
+```
+
+## Kế thừa
+
+```ts
+class DongVat {
+  constructor(protected ten: string) {}
+  keu(): string {
+    return "...";
+  }
+  gioiThieu(): string {
+    return this.ten + " kêu " + this.keu();
+  }
+}
+
+class Cho extends DongVat {
+  keu(): string {
+    return "gâu gâu";
+  }
+}
+
+const c = new Cho("Mực");
+console.log(c.gioiThieu());   // "Mực kêu gâu gâu"
+```
+
+`protected` cho phép class con đọc `ten`. Dùng `super(...)` để gọi constructor của class cha khi class con có constructor riêng. Từ khoá `override` (khuyến khích bật `noImplicitOverride`) đánh dấu rõ method ghi đè và bắt lỗi nếu class cha đổi tên method.
+
+## Interface và implements
+
+`implements` bắt class tuân theo một hợp đồng:
+
+```ts
+interface CoTheLuu {
+  luu(): Promise<void>;
+}
+
+class BaiViet implements CoTheLuu {
+  constructor(public tieuDe: string) {}
+  async luu(): Promise<void> {
+    // lưu vào cơ sở dữ liệu
+  }
+}
+
+function luuTatCa(ds: CoTheLuu[]) {
+  return Promise.all(ds.map((x) => x.luu()));
+}
+```
+
+Hàm `luuTatCa` chỉ biết "có thể lưu", không quan tâm class cụ thể: cách giảm phụ thuộc quen thuộc của lập trình hướng đối tượng. Một class implements nhiều interface được.
+
+## Class trừu tượng
+
+Class `abstract` không tạo trực tiếp được, chỉ để kế thừa, và có thể bắt class con cài các method nhất định:
+
+```ts
+abstract class XuLy {
+  abstract xuLy(du: string): string;
+
+  chay(du: string): string {
+    return "[" + this.xuLy(du) + "]";
+  }
+}
+
+class VietHoa extends XuLy {
+  xuLy(du: string): string {
+    return du.toUpperCase();
+  }
+}
+
+new XuLy();                         // Lỗi: không tạo được class trừu tượng
+new VietHoa().chay("abc");          // "[ABC]"
+```
+
+## Getter, setter và static
+
+```ts
+class HinhTron {
+  static readonly PI = 3.14159;
+  constructor(private _banKinh: number) {}
+
+  get banKinh(): number {
+    return this._banKinh;
+  }
+  set banKinh(v: number) {
+    if (v < 0) throw new Error("Bán kính không âm");
+    this._banKinh = v;
+  }
+  get dienTich(): number {
+    return HinhTron.PI * this._banKinh ** 2;
+  }
+}
+
+const h = new HinhTron(2);
+h.banKinh = 3;
+console.log(h.dienTich);   // dùng như thuộc tính, không phải method
+```
+
+## Class có kiểu generics
+
+```ts
+class NganXep<T> {
+  private ds: T[] = [];
+  day(x: T): void { this.ds.push(x); }
+  lay(): T | undefined { return this.ds.pop(); }
+}
+
+const nx = new NganXep<number>();
+nx.day(1);
+nx.day("a");    // Lỗi: chỉ nhận number
+```
+
+## Class hay hàm và đối tượng
+
+- **Dùng class** khi cần nhiều thể hiện có trạng thái và hành vi gắn chặt, hoặc khuôn khổ yêu cầu (Angular, NestJS).
+- **Dùng hàm và đối tượng trơn** cho phần lớn code JavaScript hiện đại và React (component là hàm).
+- Đối tượng trơn kèm kiểu `interface` thường đủ và dễ test hơn; kế thừa sâu nhiều tầng thường khó hiểu, ưu tiên kết hợp hơn kế thừa.
+
+## Lỗi thường gặp
+
+- **Quên khởi tạo thuộc tính** nên báo lỗi ở `strict`.
+- **Nghĩ `private` bảo vệ lúc chạy** trong khi nó chỉ kiểm tra lúc biên dịch.
+- **Làm mất `this`** khi truyền method làm callback (`ds.map(obj.method)`): dùng hàm mũi tên hoặc `.bind`.
+- **Kế thừa quá sâu** thay vì kết hợp các thành phần.
+- **Dùng `instanceof` với `interface`**, vì interface không tồn tại lúc chạy.
+
+## Tóm tắt
+
+- Class có thuộc tính kiểu, constructor và method; có thể rút gọn bằng bộ chỉnh trong tham số constructor.
+- `public`, `protected`, `private`, `readonly` kiểm soát truy cập lúc biên dịch; `#truong` riêng tư thật sự lúc chạy.
+- `extends` kế thừa, `implements` tuân theo interface, `abstract` bắt class con cài đặt, `override` đánh dấu ghi đè.
+- Getter, setter và `static` bổ sung hành vi; class có thể là generics.
+- Ưu tiên hàm và đối tượng trơn, dùng class khi thật sự cần.

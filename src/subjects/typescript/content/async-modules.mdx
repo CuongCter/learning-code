@@ -1,0 +1,178 @@
+Ứng dụng thật luôn có bất đồng bộ (gọi API, đọc file, hẹn giờ) và chia code thành nhiều file (module). Bài này nói cách TypeScript mô tả kết quả bất đồng bộ, xử lý lỗi, xuất nhập module và dùng kiểu của thư viện bên ngoài.
+
+## Promise và async/await có kiểu
+
+`Promise<T>` là "lời hứa sẽ có giá trị kiểu `T`". Hàm `async` luôn trả về `Promise`:
+
+```ts
+interface Sach {
+  id: number;
+  ten: string;
+  gia: number;
+}
+
+async function laySach(id: number): Promise<Sach> {
+  const ph = await fetch("/api/sach/" + id);
+  if (!ph.ok) throw new Error("HTTP " + ph.status);
+  return (await ph.json()) as Sach;
+}
+
+const sach = await laySach(1);   // sach: Sach
+```
+
+`await` mở lớp `Promise` ra: `await laySach(1)` có kiểu `Sach`. Với `Promise.all`, kiểu giữ theo từng vị trí:
+
+```ts
+const [a, b] = await Promise.all([laySach(1), fetch("/api/the-loai").then((r) => r.json() as Promise<string[]>)]);
+// a: Sach, b: string[]
+```
+
+## Cảnh báo về `as Sach`
+
+Dòng `as Sach` ở trên là một **lời hứa không được kiểm tra**: TypeScript không biết máy chủ thực sự trả về gì. Nếu API đổi hình dạng, kiểu vẫn "nói" là `Sach` nhưng dữ liệu sai, và lỗi nổ ra ở chỗ khác. Đó là điểm yếu căn bản: ranh giới giữa chương trình và thế giới bên ngoài. Bài cuối sẽ nói cách kiểm tra dữ liệu lúc chạy.
+
+## Xử lý lỗi
+
+Trong `catch`, biến lỗi mặc định có kiểu `unknown` (khi bật `strict`), vì JavaScript cho phép ném **bất cứ thứ gì**:
+
+```ts
+try {
+  await laySach(1);
+} catch (loi) {
+  if (loi instanceof Error) {
+    console.error(loi.message);    // loi đã thu hẹp thành Error
+  } else {
+    console.error("Lỗi lạ", loi);
+  }
+}
+```
+
+Một lựa chọn phổ biến là **trả lỗi như một giá trị** thay vì ném, nhờ union phân biệt:
+
+```ts
+type KetQua<T> = { ok: true; giaTri: T } | { ok: false; loi: string };
+
+async function thuLaySach(id: number): Promise<KetQua<Sach>> {
+  try {
+    return { ok: true, giaTri: await laySach(id) };
+  } catch (e) {
+    return { ok: false, loi: e instanceof Error ? e.message : "Không rõ" };
+  }
+}
+
+const kq = await thuLaySach(1);
+if (kq.ok) console.log(kq.giaTri.ten);
+else console.log(kq.loi);
+```
+
+Cách này buộc người gọi **phải** xử lý nhánh lỗi, vì không thu hẹp thì không truy cập được `giaTri`.
+
+## Module: import và export
+
+Mỗi file có `import` hoặc `export` là một module:
+
+```ts title="toan.ts"
+export const PI = 3.14159;
+
+export function binhPhuong(x: number): number {
+  return x * x;
+}
+
+export interface Diem {
+  x: number;
+  y: number;
+}
+
+export default function chao(): string {
+  return "xin chào";
+}
+```
+
+```ts title="main.ts"
+import chao, { binhPhuong, PI, type Diem } from "./toan";
+
+const d: Diem = { x: binhPhuong(3), y: PI };
+```
+
+`import type` (hoặc `type` trước tên) báo rõ đây là import chỉ dùng cho kiểu, sẽ bị xoá hoàn toàn khi biên dịch. Bật tuỳ chọn `verbatimModuleSyntax` giúp công cụ biên dịch biết chính xác điều gì phải giữ lại.
+
+```ts
+import type { Sach } from "./kieu";
+export type { Sach };
+```
+
+## Đường dẫn và bí danh
+
+Ở dự án lớn, `../../../kieu` rất khó chịu. `tsconfig.json` cho khai báo bí danh:
+
+```json
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": { "@/*": ["src/*"] }
+  }
+}
+```
+
+Sau đó viết `import { Sach } from "@/core/types"`. Công cụ build (Vite, Next.js) cần hiểu cùng bí danh; thường tự đọc từ `tsconfig`.
+
+## Kiểu cho thư viện JavaScript
+
+Thư viện viết bằng TypeScript thường đã kèm kiểu. Với thư viện JavaScript thuần, cộng đồng đóng góp kiểu ở gói `@types`:
+
+```bash
+npm install lodash
+npm install --save-dev @types/lodash
+```
+
+`@types/node` cho API của Node.js, `@types/react` cho React. Nếu một thư viện không có kiểu nào, bạn tạo tệp khai báo `.d.ts` tối thiểu:
+
+```ts title="thu-vien.d.ts"
+declare module "thu-vien-cu" {
+  export function chay(lenh: string): Promise<void>;
+}
+```
+
+Khai báo `declare` chỉ mô tả hình dạng, không sinh code.
+
+## Biến môi trường và đối tượng toàn cục
+
+Khi dùng các giá trị do môi trường cung cấp, kiểu thường quá rộng:
+
+```ts
+const url = process.env.API_URL;       // string | undefined
+fetch(url);                            // Lỗi: có thể undefined
+
+function doc(ten: string): string {
+  const v = process.env[ten];
+  if (!v) throw new Error("Thiếu biến môi trường " + ten);
+  return v;
+}
+const apiUrl = doc("API_URL");         // string
+```
+
+Kiểm tra và thu hẹp một lần ở biên của ứng dụng, rồi dùng giá trị đã chắc chắn ở mọi nơi khác.
+
+## Mô hình mã module trong dự án
+
+- **Xuất tên (`export`) thay vì `default`** thường dễ tìm kiếm và đổi tên an toàn hơn.
+- **Gom kiểu dùng chung** vào một nơi (`types.ts`) để nhiều module cùng import, tránh phụ thuộc vòng.
+- **Tránh phụ thuộc vòng** (A import B, B import A) vì gây lỗi khó hiểu lúc chạy.
+- **Re-export** (`export * from "./sach"`) để tạo một "cửa vào" gọn cho cả thư mục.
+
+## Lỗi thường gặp
+
+- **Quên `await`** nên làm việc với `Promise` chứ không phải giá trị (`ph.json().ten` lỗi).
+- **Tin `as Kieu` với dữ liệu mạng** mà không kiểm tra.
+- **Giả định biến `catch` là `Error`**; nó là `unknown`.
+- **Quên `import type`** khiến import chỉ có kiểu bị giữ lại hoặc gây lỗi vòng.
+- **Cài thư viện nhưng thiếu `@types/...`** nên mất gợi ý và báo lỗi.
+- **Dùng `process.env.X` trực tiếp** mà không kiểm tra `undefined`.
+
+## Tóm tắt
+
+- Hàm `async` trả `Promise<T>`; `await` mở lớp `Promise` ra kiểu `T`; `Promise.all` giữ kiểu từng phần tử.
+- `as Kieu` với dữ liệu từ mạng chỉ là lời hứa không kiểm tra; biến trong `catch` có kiểu `unknown`.
+- Trả lỗi dưới dạng union phân biệt buộc người gọi xử lý lỗi.
+- Module dùng `import` và `export`; `import type` cho kiểu thuần; `paths` tạo bí danh đường dẫn.
+- Kiểu cho thư viện JavaScript nằm ở `@types/...` hoặc tệp `.d.ts`; kiểm tra biến môi trường một lần ở biên.

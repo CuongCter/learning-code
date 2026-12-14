@@ -1,60 +1,159 @@
-Bài này giới thiệu các kiểu dùng hằng ngày và cách TypeScript tự suy ra kiểu cho bạn.
+Bài này đi qua các kiểu nền tảng và quy tắc suy luận kiểu. Nắm chắc chúng, bạn đọc được phần lớn code TypeScript và hiểu thông báo lỗi của trình biên dịch.
 
-## Kiểu nguyên thủy
+## Kiểu nguyên thuỷ
 
 ```ts
 const ten: string = "Lan";
-const tuoi: number = 28;
-const dangHoc: boolean = true;
+const tuoi: number = 20;          // số nguyên và số thực đều là number
+const daDangNhap: boolean = true;
+const lon: bigint = 9007199254740993n;
+const mang: symbol = Symbol("id");
+let rong: null = null;
+let chuaCo: undefined = undefined;
 ```
 
-Thực tế bạn hiếm khi phải viết kiểu ở đây. TypeScript **suy luận** từ giá trị gán:
+Lưu ý TypeScript dùng chữ thường: `string`, `number`, `boolean`. Các dạng viết hoa `String`, `Number` là kiểu bao (wrapper) của đối tượng và hầu như không bao giờ nên dùng.
+
+## Suy luận kiểu
+
+Bạn không cần viết kiểu ở mọi nơi. TypeScript **suy luận** từ giá trị khởi tạo:
 
 ```ts
-const ten = "Lan"; // kiểu string
-let diem = 9; // kiểu number
-diem = "mười"; // Lỗi: không gán string cho number
+let diem = 9;            // suy ra number
+const ten = "Lan";       // suy ra literal "Lan" vì const không đổi
+const ds = [1, 2, 3];    // number[]
+const nguoi = { ten: "An", tuoi: 20 };   // { ten: string; tuoi: number }
+
+diem = "chín";           // Lỗi: string không gán được cho number
 ```
 
-## Mảng và đối tượng
+Với `let`, kiểu được **mở rộng** thành `number` vì giá trị có thể đổi; với `const`, kiểu là literal `"Lan"` (giá trị cụ thể). Quy tắc thực dụng: **chú thích kiểu ở ranh giới** (tham số hàm, giá trị trả về của hàm công khai, dữ liệu từ ngoài vào) và để TypeScript suy luận bên trong.
+
+## Mảng và tuple
 
 ```ts
-const diemSo: number[] = [8, 9, 10];
+const diem: number[] = [7, 9, 5];
+const ten: Array<string> = ["An", "Bình"];   // cách viết tương đương
 
-const nguoiDung: { ten: string; tuoi: number; email?: string } = {
-  ten: "Lan",
-  tuoi: 28,
+diem.push("mười");   // Lỗi: chỉ nhận number
+
+// Tuple: mảng độ dài cố định, mỗi vị trí một kiểu
+const toaDo: [number, number] = [10.5, 20.3];
+const dong: [string, number, boolean] = ["An", 9, true];
+const [x, y] = toaDo;        // x và y đều là number
+```
+
+Tuple hợp khi một hàm trả về nhiều giá trị khác kiểu, như `useState` của React trả về `[giaTri, hamDat]`.
+
+## Kiểu đối tượng
+
+```ts
+const sach: { ten: string; gia: number; tacGia?: string } = {
+  ten: "Lập trình căn bản",
+  gia: 85000,
 };
 ```
 
-Dấu `?` sau `email` nghĩa là trường này có thể không có.
-
-## Type và interface
-
-Đặt tên cho một hình dạng để dùng lại:
+Dấu `?` đánh dấu thuộc tính **tuỳ chọn**: có thể thiếu, và khi đọc có kiểu `string | undefined`, nên bạn phải xử lý trường hợp thiếu trước khi dùng. `readonly` ngăn gán lại sau khi tạo:
 
 ```ts
-interface NguoiDung {
-  ten: string;
-  tuoi: number;
-}
-
-type TrangThai = "dang-hoc" | "da-xong" | "tam-dung";
+const cauHinh: { readonly cong: number } = { cong: 3000 };
+cauHinh.cong = 4000;   // Lỗi: thuộc tính chỉ đọc
 ```
 
-`TrangThai` là **union của các chuỗi cố định**. Gán giá trị ngoài ba chuỗi này sẽ báo lỗi.
+## Union và literal
 
-## `unknown` khác `any`
-
-- `any` tắt kiểm tra kiểu: dùng gì cũng được, kể cả sai.
-- `unknown` buộc bạn kiểm tra kiểu trước khi dùng.
+Kiểu **union** (`A | B`) nghĩa là "một trong các kiểu". **Literal** là kiểu chỉ một giá trị cụ thể. Kết hợp chúng tạo ra các tập giá trị chặt chẽ:
 
 ```ts
-function inDo(giaTri: unknown) {
-  if (typeof giaTri === "string") {
-    console.log(giaTri.toUpperCase()); // an toàn: đã thu hẹp về string
-  }
+type TrangThai = "cho" | "dang-xu-ly" | "xong";
+let tt: TrangThai = "cho";
+tt = "huy";                     // Lỗi: "huy" không nằm trong danh sách
+
+let id: number | string = 5;
+id = "A12";                     // hợp lệ
+```
+
+Ưu điểm so với chuỗi trơn: gõ sai `"don"` thay vì `"xong"` bị bắt ngay, và editor gợi ý đủ các giá trị. Bài sau sẽ nói cách dùng union an toàn.
+
+## any, unknown và never
+
+Ba kiểu "đặc biệt" cần phân biệt:
+
+| Kiểu | Ý nghĩa | Khi nào dùng |
+| --- | --- | --- |
+| `any` | Tắt hoàn toàn kiểm tra kiểu | Hạn chế; chỉ khi đang chuyển code JavaScript cũ |
+| `unknown` | Giá trị chưa biết kiểu, phải kiểm tra trước khi dùng | Dữ liệu từ bên ngoài |
+| `never` | Không có giá trị nào | Hàm luôn ném lỗi, nhánh không thể xảy ra |
+
+```ts
+let a: any = "xin chào";
+a.khongTonTai();            // không báo lỗi, nhưng sẽ vỡ lúc chạy
+
+let u: unknown = "xin chào";
+u.toUpperCase();            // Lỗi: phải kiểm tra kiểu trước
+if (typeof u === "string") {
+  u.toUpperCase();          // hợp lệ: u đã được thu hẹp thành string
 }
 ```
 
-Nên ưu tiên `unknown` mỗi khi chưa chắc kiểu của dữ liệu.
+`any` lây lan: một giá trị `any` truyền qua nhiều hàm làm mất kiểm tra ở mọi nơi nó chạm tới. Khi không biết kiểu, hãy chọn `unknown`.
+
+## void, null và undefined
+
+`void` là kiểu trả về của hàm không trả giá trị. Với `strictNullChecks` (nằm trong chế độ `strict`), `null` và `undefined` **không** gán được cho `string` hay `number` trừ khi bạn nói rõ:
+
+```ts
+function inRa(ten: string): void {
+  console.log(ten);
+}
+
+let ten: string = null;            // Lỗi khi bật strict
+let tenCoThe: string | null = null; // hợp lệ, buộc bạn kiểm tra khi dùng
+tenCoThe.length;                   // Lỗi: có thể là null
+tenCoThe?.length;                  // hợp lệ: chuỗi tuỳ chọn
+```
+
+Quy tắc này loại bỏ cả một lớp lỗi "Cannot read properties of undefined" kinh điển của JavaScript.
+
+## Khẳng định kiểu
+
+Đôi khi bạn biết nhiều hơn trình biên dịch. Từ khoá `as` bảo nó "tin tôi":
+
+```ts
+const o = document.getElementById("ten") as HTMLInputElement;
+o.value = "Lan";
+```
+
+Đây là lời hứa, không phải kiểm tra: nếu sai, lỗi xảy ra lúc chạy. Dùng ít và chỉ khi chắc chắn; ưu tiên thu hẹp kiểu bằng kiểm tra thật. Toán tử `!` (non-null assertion) cũng cùng bản chất: `ten!.length` nói "chắc chắn không null".
+
+## Bí danh kiểu
+
+`type` đặt tên cho một kiểu để dùng lại:
+
+```ts
+type Diem = number;
+type ToaDo = [number, number];
+type Id = number | string;
+
+function tim(id: Id): ToaDo {
+  return [0, 0];
+}
+```
+
+## Lỗi thường gặp
+
+- **Dùng `String`, `Number` viết hoa** thay vì `string`, `number`.
+- **Lạm dụng `any`** để cho qua lỗi.
+- **Chú thích kiểu thừa** cho biến đã được suy luận.
+- **Nhầm `null` với `undefined`** và quên xử lý khi bật `strict`.
+- **Dùng `as` để ép kiểu** thay vì kiểm tra thật.
+- **Quên `?`** khi thuộc tính có thể vắng mặt.
+
+## Tóm tắt
+
+- Kiểu nguyên thuỷ: `string`, `number`, `boolean`, `bigint`, `symbol`, `null`, `undefined`; viết chữ thường.
+- TypeScript suy luận kiểu: chú thích ở ranh giới, để suy luận bên trong.
+- Mảng `number[]`, tuple `[number, number]`, thuộc tính tuỳ chọn `?`, chỉ đọc `readonly`.
+- Union và literal tạo tập giá trị chặt; `unknown` an toàn hơn `any`; `never` là kiểu không có giá trị.
+- Bật `strict` để `null` và `undefined` không lọt qua âm thầm; dùng `as` hạn chế.

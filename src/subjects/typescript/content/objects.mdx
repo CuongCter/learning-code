@@ -1,0 +1,160 @@
+Dữ liệu thực tế hầu hết có dạng đối tượng: người dùng, đơn hàng, bài viết, phản hồi API. Bài này dạy cách mô tả hình dạng của chúng bằng `interface` và `type`, cách mở rộng, kết hợp và khi nào dùng cái nào.
+
+## Interface
+
+`interface` mô tả hình dạng của đối tượng:
+
+```ts
+interface NguoiDung {
+  id: number;
+  ten: string;
+  email?: string;              // tuỳ chọn
+  readonly taoLuc: Date;       // không gán lại được
+}
+
+const lan: NguoiDung = { id: 1, ten: "Lan", taoLuc: new Date() };
+lan.ten = "Lan Anh";           // hợp lệ
+lan.taoLuc = new Date();       // Lỗi: chỉ đọc
+```
+
+TypeScript dùng **kiểu cấu trúc** (structural typing): một giá trị tương thích với một kiểu khi nó **có đủ hình dạng** cần thiết, không cần khai báo "tôi thuộc kiểu này". Đây còn gọi là "duck typing có kiểm tra": nếu nó có `id` và `ten` đúng kiểu thì nó là `NguoiDung`.
+
+```ts
+function inTen(n: { ten: string }) {
+  console.log(n.ten);
+}
+inTen(lan);   // hợp lệ: lan có ten, thừa các trường khác cũng không sao
+```
+
+## Kiểm tra thuộc tính thừa
+
+Có một ngoại lệ hay làm bối rối: khi bạn viết **trực tiếp** một đối tượng literal, TypeScript cảnh báo thuộc tính thừa vì thường đó là lỗi gõ sai:
+
+```ts
+inTen({ ten: "An", tuoi: 20 });   // Lỗi: literal có thuộc tính thừa "tuoi"
+
+const du = { ten: "An", tuoi: 20 };
+inTen(du);                        // hợp lệ: không còn là literal trực tiếp
+```
+
+## Kế thừa và kết hợp
+
+`interface` mở rộng bằng `extends`:
+
+```ts
+interface Co {
+  id: number;
+  taoLuc: Date;
+}
+
+interface BaiViet extends Co {
+  tieuDe: string;
+  noiDung: string;
+}
+```
+
+Với `type`, kết hợp bằng **giao** (`&`):
+
+```ts
+type Co = { id: number; taoLuc: Date };
+type BaiViet = Co & { tieuDe: string; noiDung: string };
+```
+
+Kiểu giao có đủ thuộc tính của cả hai vế. Hai cách gần như tương đương cho đối tượng.
+
+## Interface hay type
+
+| | `interface` | `type` |
+| --- | --- | --- |
+| Mô tả đối tượng | Có | Có |
+| Mở rộng | `extends` | `&` |
+| Khai báo lại cùng tên thì gộp | Có (declaration merging) | Không, báo lỗi |
+| Union, tuple, kiểu nguyên thuỷ | Không | Có |
+| Class có thể `implements` | Có | Có |
+
+Quy tắc thực dụng: **dùng `interface` cho hình dạng đối tượng công khai** (đặc biệt API thư viện, vì có thể mở rộng), **dùng `type` cho mọi thứ còn lại** (union, tuple, kiểu suy ra). Điều quan trọng hơn là đội nhóm chọn một cách và nhất quán.
+
+## Chỉ mục (index signature)
+
+Khi tên khoá không biết trước, như một từ điển:
+
+```ts
+interface BangDiem {
+  [tenHocSinh: string]: number;
+}
+
+const diem: BangDiem = { An: 9, Bình: 7 };
+diem["Chi"] = 8;
+diem["Dũng"] = "tám";   // Lỗi: phải là number
+```
+
+Lưu ý `diem["khong-co"]` được TypeScript coi là `number` dù thực tế là `undefined`; bật `noUncheckedIndexedAccess` trong `tsconfig` để kiểu thành `number | undefined`. Với từ điển hiện đại, `Record` và `Map` thường tiện hơn:
+
+```ts
+const diem2: Record<string, number> = { An: 9 };
+const diem3 = new Map<string, number>([["An", 9]]);
+```
+
+## Đối tượng lồng nhau và mảng đối tượng
+
+```ts
+interface DiaChi {
+  thanhPho: string;
+  quan?: string;
+}
+
+interface KhachHang {
+  ten: string;
+  diaChi: DiaChi;
+  donHang: { ma: string; tong: number }[];
+}
+
+function tongChi(kh: KhachHang): number {
+  return kh.donHang.reduce((tong, d) => tong + d.tong, 0);
+}
+```
+
+Tách kiểu lồng nhau thành `interface` riêng (như `DiaChi`) giúp tái sử dụng và đọc dễ hơn.
+
+## Tạo kiểu từ giá trị
+
+Đôi khi có sẵn đối tượng mẫu và muốn lấy kiểu của nó:
+
+```ts
+const macDinh = { chuDe: "sang", coChu: 14, tuDongLuu: true };
+type CauHinh = typeof macDinh;
+// { chuDe: string; coChu: number; tuDongLuu: boolean }
+
+const mau = ["do", "xanh", "vang"] as const;   // readonly tuple của literal
+type Mau = (typeof mau)[number];               // "do" | "xanh" | "vang"
+```
+
+`as const` giữ nguyên giá trị literal thay vì mở rộng, cách hay để một danh sách vừa là dữ liệu vừa là kiểu, không phải viết hai lần.
+
+## Truy cập kiểu của thuộc tính
+
+```ts
+type Ten = NguoiDung["ten"];            // string
+type CacKhoa = keyof NguoiDung;         // "id" | "ten" | "email" | "taoLuc"
+
+function lay(n: NguoiDung, khoa: keyof NguoiDung) {
+  return n[khoa];                       // string | number | Date | undefined
+}
+```
+
+`keyof` cho union các tên thuộc tính; là nền tảng cho generics và kiểu tiện ích ở các bài sau.
+
+## Lỗi thường gặp
+
+- **Dùng `Object` hoặc `{}` làm kiểu** cho "bất kỳ đối tượng": cả hai nhận gần như mọi giá trị; dùng `Record<string, unknown>` hoặc kiểu cụ thể.
+- **Quên đây là kiểu cấu trúc**: hai interface khác tên nhưng cùng hình dạng vẫn tương thích với nhau.
+- **Gán `{}` rồi thêm thuộc tính sau** nên TypeScript báo lỗi; khai báo đủ ngay lúc tạo hoặc dùng `Partial`.
+- **Lạm dụng chỉ mục `string`** làm mất kiểm tra tên thuộc tính.
+- **Trộn `interface` và `type` không nhất quán** trong cùng dự án.
+
+## Tóm tắt
+
+- `interface` và `type` mô tả hình dạng đối tượng; dùng `?` cho tuỳ chọn, `readonly` cho chỉ đọc.
+- TypeScript dùng kiểu cấu trúc: có đủ hình dạng là tương thích; literal trực tiếp bị kiểm tra thuộc tính thừa.
+- Mở rộng bằng `extends` hoặc `&`; `interface` cho đối tượng công khai, `type` cho union, tuple và kiểu suy ra.
+- Chỉ mục và `Record` cho từ điển; `typeof`, `keyof`, `as const` tạo kiểu từ dữ liệu có sẵn.

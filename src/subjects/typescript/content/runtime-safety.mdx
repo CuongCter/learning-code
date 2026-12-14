@@ -1,0 +1,187 @@
+Điểm yếu lớn nhất của TypeScript là: **kiểu biến mất khi chạy**. Dữ liệu từ API, `localStorage`, biểu mẫu, tệp JSON, biến môi trường đều đến từ thế giới không có kiểu, và nếu bạn chỉ "ép kiểu" cho chúng thì kiểu đang nói dối. Bài cuối này dạy cách đưa dữ liệu bên ngoài vào chương trình an toàn: kiểm tra lúc chạy, và cách để kiểu thật sự phản ánh thực tế.
+
+## Vấn đề: kiểu nói dối
+
+```ts
+interface NguoiDung {
+  id: number;
+  ten: string;
+  email: string;
+}
+
+const ph = await fetch("/api/nguoi-dung/1");
+const nguoi = (await ph.json()) as NguoiDung;
+
+console.log(nguoi.email.toLowerCase());   // vỡ nếu server không trả email
+```
+
+`as NguoiDung` không kiểm tra gì. Nếu API đổi, thiếu trường hay trả `null`, chương trình hỏng ở chỗ không liên quan, thường cách xa nguyên nhân thật, và TypeScript không báo gì.
+
+Nguyên tắc: **bất cứ dữ liệu nào vượt qua ranh giới của chương trình đều là `unknown` cho tới khi được kiểm tra.**
+
+## Bắt đầu bằng unknown
+
+```ts
+const du: unknown = await ph.json();
+
+function laNguoiDung(x: unknown): x is NguoiDung {
+  return (
+    typeof x === "object" &&
+    x !== null &&
+    typeof (x as Record<string, unknown>).id === "number" &&
+    typeof (x as Record<string, unknown>).ten === "string" &&
+    typeof (x as Record<string, unknown>).email === "string"
+  );
+}
+
+if (laNguoiDung(du)) {
+  console.log(du.email.toLowerCase());     // an toàn
+} else {
+  throw new Error("Dữ liệu người dùng không hợp lệ");
+}
+```
+
+Cách này chạy được nhưng dài và dễ viết sai, đặc biệt với dữ liệu lồng nhau. Phần dưới nói cách tốt hơn.
+
+## Kiểm tra bằng schema
+
+Thư viện như **Zod**, Valibot, ArkType cho bạn mô tả hình dạng **một lần** và nhận được cả kiểm tra lúc chạy lẫn kiểu TypeScript:
+
+```ts
+import { z } from "zod";
+
+const NguoiDungSchema = z.object({
+  id: z.number(),
+  ten: z.string().min(1),
+  email: z.string().email(),
+  tuoi: z.number().int().positive().optional(),
+  vaiTro: z.enum(["admin", "doc-gia"]),
+});
+
+type NguoiDung = z.infer<typeof NguoiDungSchema>;
+// { id: number; ten: string; email: string; tuoi?: number; vaiTro: "admin" | "doc-gia" }
+
+const ketQua = NguoiDungSchema.safeParse(await ph.json());
+if (!ketQua.success) {
+  console.error(ketQua.error.issues);
+} else {
+  const nguoi = ketQua.data;      // NguoiDung, đã được kiểm tra thật
+}
+```
+
+Một nguồn sự thật cho hai việc: schema là kiểu và cũng là bộ kiểm tra. Đổi schema, kiểu đổi theo. Bạn dùng cùng cách cho dữ liệu form, tham số URL, biến môi trường và cấu hình.
+
+```ts
+const Env = z.object({
+  API_URL: z.string().url(),
+  PORT: z.coerce.number().default(3000),
+});
+export const env = Env.parse(process.env);   // dừng ngay lúc khởi động nếu thiếu cấu hình
+```
+
+## Kiểm tra ở biên, tin tưởng bên trong
+
+Nguyên tắc kiến trúc: **kiểm tra dữ liệu một lần ở ranh giới**, sau đó toàn bộ code bên trong dựa vào kiểu và không cần kiểm tra lại.
+
+```text
+Thế giới bên ngoài (unknown)  →  [ Kiểm tra bằng schema ]  →  Code bên trong (kiểu tin cậy)
+```
+
+Ranh giới gồm: phản hồi API, đầu vào người dùng, tham số URL, nội dung `localStorage` và `JSON.parse`, tin nhắn từ `postMessage`, biến môi trường, tệp cấu hình.
+
+```ts
+function docCaiDat(): CaiDat {
+  const tho = localStorage.getItem("cai-dat");
+  if (!tho) return macDinh;
+  try {
+    return CaiDatSchema.parse(JSON.parse(tho));
+  } catch {
+    return macDinh;           // dữ liệu cũ hoặc hỏng: dùng giá trị mặc định
+  }
+}
+```
+
+Điều này đặc biệt quan trọng cho `localStorage`: người dùng có thể còn dữ liệu của phiên bản app cũ với hình dạng khác.
+
+## Đừng tin các lối tắt
+
+Những cách sau **làm kiểu nói dối**, chỉ dùng khi bạn thật sự chắc chắn:
+
+```ts
+const a = x as NguoiDung;          // ép kiểu không kiểm tra
+const b = JSON.parse(s);           // trả về any
+const c = tho!;                    // khẳng định không null
+// @ts-ignore                      // tắt lỗi
+const d = <NguoiDung>x;            // ép kiểu (cú pháp cũ)
+```
+
+`JSON.parse` trả về `any` nên mọi thứ sau đó đều thoát khỏi kiểm tra: luôn gán vào `unknown` rồi kiểm tra ngay.
+
+## satisfies
+
+Toán tử `satisfies` kiểm tra một giá trị **thoả** một kiểu mà vẫn giữ kiểu hẹp của nó, không mở rộng:
+
+```ts
+type Mau = Record<string, string | [number, number, number]>;
+
+const bang = {
+  do: [255, 0, 0],
+  xanh: "#00f",
+} satisfies Mau;
+
+bang.do.map((k) => k / 255);     // do vẫn là [number, number, number]
+bang.xanh.toUpperCase();         // xanh vẫn là string
+```
+
+Nếu dùng `: Mau`, cả hai bị mở rộng thành union và bạn phải thu hẹp lại. `satisfies` vừa bắt lỗi gõ sai, vừa giữ thông tin chính xác.
+
+## Kiểu nhãn cho giá trị đặc biệt
+
+Đôi khi hai giá trị cùng là `string` nhưng không được lẫn lộn (id người dùng và id đơn hàng). **Kiểu nhãn** (branded type) phân biệt chúng lúc biên dịch:
+
+```ts
+type Brand<T, Nhan extends string> = T & { readonly __nhan: Nhan };
+type IdNguoiDung = Brand<string, "IdNguoiDung">;
+type IdDonHang = Brand<string, "IdDonHang">;
+
+function taoIdNguoiDung(s: string): IdNguoiDung {
+  return s as IdNguoiDung;
+}
+
+function xoaNguoiDung(id: IdNguoiDung) {}
+
+const u = taoIdNguoiDung("u1");
+xoaNguoiDung(u);                       // hợp lệ
+xoaNguoiDung("u1");                    // Lỗi: string trần không phải IdNguoiDung
+xoaNguoiDung("d1" as IdDonHang);       // Lỗi: sai loại id
+```
+
+Dùng cho đơn vị (đồng và USD), dữ liệu đã được kiểm tra (`EmailDaKiemTra`), hoặc id thuộc các bảng khác nhau.
+
+## Những điều kiểu không bảo vệ được
+
+Ngay cả khi kiểu đúng, vẫn cần:
+
+- **Kiểm tra giá trị theo ngữ nghĩa**: `number` có thể là `-5` hay `NaN` dù bạn cần số dương.
+- **Kiểm thử logic**: kiểu bắt lỗi sai kiểu, không bắt tính nhầm công thức.
+- **Phân quyền ở máy chủ**: kiểu phía client không chặn được người gọi API trực tiếp.
+- **Xử lý lỗi mạng và trường hợp rỗng**.
+
+Nhớ lại các bài trước: kiểu, kiểm thử và kiểm tra lúc chạy bổ sung cho nhau, không thay thế nhau.
+
+## Lỗi thường gặp
+
+- **`as Kieu` với dữ liệu mạng** rồi tin tưởng hoàn toàn.
+- **`JSON.parse` không kiểm tra** (đặc biệt từ `localStorage`).
+- **Kiểm tra ở nhiều nơi** thay vì một lần ở biên.
+- **Dùng `any` rải rác** làm lỗ hổng lan khắp code.
+- **Định nghĩa kiểu và schema riêng rẽ** nên hai bản lệch nhau; dùng `z.infer` để chỉ có một nguồn.
+- **Quên phần schema `optional` và `default`** khi API có trường tuỳ chọn.
+
+## Tóm tắt
+
+- Kiểu không tồn tại lúc chạy, nên dữ liệu từ ngoài vào phải được coi là `unknown` đến khi kiểm tra.
+- Schema (Zod, Valibot) là một nguồn sự thật cho cả kiểm tra lúc chạy và kiểu TypeScript (`z.infer`).
+- Kiểm tra một lần ở ranh giới (API, form, `localStorage`, biến môi trường), tin tưởng kiểu ở bên trong.
+- Tránh `as`, `any`, `JSON.parse` trần và `@ts-ignore` làm kiểu nói dối; `satisfies` vừa kiểm tra vừa giữ kiểu hẹp.
+- Kiểu nhãn phân biệt giá trị cùng kiểu cơ sở; kiểu, test và kiểm tra lúc chạy bổ sung cho nhau.

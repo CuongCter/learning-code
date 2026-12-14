@@ -24,6 +24,26 @@ const SOLUTIONS: Record<string, Record<string, string>> = {
   function locDiemCao(ds: HocSinh[], nguong: number): string[] {
     return ds.filter((h) => h.diem >= nguong).map((h) => h.ten);
   }`,
+    "hien-thi-ket-qua": `type KetQua =
+    | { loai: "thanh-cong"; du: string[] }
+    | { loai: "loi"; thongBao: string }
+    | { loai: "dang-tai" };
+  function hienThi(kq: KetQua): string {
+    switch (kq.loai) {
+      case "thanh-cong": return kq.du.length === 0 ? "Không có dữ liệu" : kq.du.join(", ");
+      case "loi": return "Lỗi: " + kq.thongBao;
+      case "dang-tai": return "Đang tải...";
+    }
+  }`,
+    "nhom-theo": `function nhomTheo<T>(ds: T[], khoa: (phanTu: T) => string): Record<string, T[]> {
+    const kq: Record<string, T[]> = {};
+    for (const p of ds) {
+      const k = khoa(p);
+      if (!kq[k]) kq[k] = [];
+      kq[k].push(p);
+    }
+    return kq;
+  }`,
   },
   javascript: javascriptSolutions,
   react: reactSolutions,

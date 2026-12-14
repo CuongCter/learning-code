@@ -1,0 +1,164 @@
+Tệp `tsconfig.json` quyết định TypeScript **nghiêm đến mức nào** và biên dịch ra sao. Cấu hình lỏng lẻo khiến bạn mất phần lớn lợi ích của kiểu; cấu hình chặt bắt được lỗi sớm. Bài này giải thích những tuỳ chọn quan trọng và cách đọc thông báo lỗi.
+
+## tsconfig.json cơ bản
+
+```bash
+npx tsc --init
+```
+
+Lệnh trên tạo một tệp với rất nhiều tuỳ chọn được ghi chú. Một cấu hình hiện đại cho ứng dụng web tiêu biểu:
+
+```json title="tsconfig.json"
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "preserve",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src"],
+  "exclude": ["node_modules"]
+}
+```
+
+## Các nhóm tuỳ chọn
+
+**Đầu ra và môi trường:**
+
+- `target`: phiên bản JavaScript đầu ra (ES2022 phù hợp phần lớn trình duyệt hiện đại và Node mới).
+- `lib`: các API có sẵn để kiểu hiểu. Thêm `DOM` cho code trình duyệt; bỏ nó đi cho code Node thuần để không vô tình dùng `window`.
+- `module` và `moduleResolution`: cách module được hiểu; `bundler` hợp khi dùng Vite hay Next.js.
+- `noEmit`: chỉ kiểm tra, không ghi tệp (vì công cụ build lo việc xuất).
+
+**Tương thích công cụ:**
+
+- `isolatedModules`: mỗi tệp phải biên dịch độc lập được, điều kiện để esbuild, SWC, Babel xoá kiểu từng tệp.
+- `esModuleInterop`: cho `import React from "react"` hoạt động với module CommonJS.
+- `skipLibCheck`: bỏ kiểm tra tệp `.d.ts` của thư viện, tăng tốc và tránh lỗi không phải của bạn.
+
+## strict: tuỳ chọn quan trọng nhất
+
+`"strict": true` bật một nhóm kiểm tra nghiêm ngặt. Với dự án mới, **luôn bật**. Một số thành viên quan trọng:
+
+| Tuỳ chọn | Tác dụng |
+| --- | --- |
+| `strictNullChecks` | `null` và `undefined` không lọt vào kiểu khác một cách âm thầm |
+| `noImplicitAny` | Báo lỗi khi TypeScript buộc phải suy ra `any` |
+| `strictFunctionTypes` | Kiểm tra tham số hàm chặt chẽ hơn |
+| `strictPropertyInitialization` | Thuộc tính class phải được khởi tạo |
+| `useUnknownInCatchVariables` | Biến trong `catch` là `unknown` |
+| `alwaysStrict` | Xuất `"use strict"` |
+
+Ví dụ `strictNullChecks` ngăn lỗi kinh điển:
+
+```ts
+function tim(ds: string[], x: string) {
+  return ds.find((d) => d === x);   // string | undefined
+}
+const kq = tim(["a"], "b");
+kq.toUpperCase();    // Lỗi khi strict: kq có thể undefined
+```
+
+`noImplicitAny` ngăn việc để tham số không có kiểu:
+
+```ts
+function in1(x) { }          // Lỗi: x ngầm là any
+function in2(x: unknown) { } // hợp lệ
+```
+
+Khi đã có dự án JavaScript lớn cần chuyển sang, bạn có thể bật `strict` dần: tắt `strict`, bật từng thành viên một, và dùng `// @ts-expect-error` có ghi chú cho từng chỗ chưa kịp sửa.
+
+## Những tuỳ chọn nghiêm hơn strict
+
+- `noUncheckedIndexedAccess`: truy cập mảng và chỉ mục cho kiểu `T | undefined`, bắt lỗi "đọc ngoài biên".
+- `noImplicitOverride`: bắt buộc từ khoá `override` khi ghi đè method.
+- `noImplicitReturns`: mọi nhánh của hàm phải trả giá trị.
+- `noFallthroughCasesInSwitch`: cảnh báo `case` không có `break`.
+- `exactOptionalPropertyTypes`: phân biệt "thiếu thuộc tính" và "thuộc tính là undefined".
+- `noUnusedLocals`, `noUnusedParameters`: báo biến không dùng (nhiều nhóm để ESLint làm việc này).
+
+```ts
+const ds = [1, 2, 3];
+const x = ds[10];              // number (mặc định) nhưng thực tế undefined
+// Với noUncheckedIndexedAccess: number | undefined
+```
+
+## Tham chiếu dự án và kế thừa cấu hình
+
+`extends` cho tái sử dụng cấu hình giữa các dự án, hữu ích với monorepo:
+
+```json
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "outDir": "dist" },
+  "include": ["src"]
+}
+```
+
+Có thể tách cấu hình cho code ứng dụng và cho test, mỗi nơi một `tsconfig` với `include` khác nhau.
+
+## Đọc thông báo lỗi
+
+Lỗi của TypeScript đôi khi dài nhưng có cấu trúc. Hãy đọc **dòng đầu** (kết luận) và **dòng cuối** (nguyên nhân gốc):
+
+```text
+Argument of type '{ ten: string; tuoi: string; }' is not assignable to parameter of type 'NguoiDung'.
+  Types of property 'tuoi' are incompatible.
+    Type 'string' is not assignable to type 'number'.
+```
+
+Đọc từ dưới lên: `tuoi` là `string` nhưng cần `number`. Mẹo:
+
+- Rê chuột lên biến trong editor để xem **kiểu được suy ra**.
+- Dùng `Ctrl+Click` vào tên kiểu để xem định nghĩa.
+- Lỗi lan truyền: sửa lỗi **đầu tiên** trước, nhiều lỗi sau đó có thể tự hết.
+- Mã lỗi dạng `TS2322`, `TS2339` tra cứu được trên mạng.
+
+## Khi nào được dùng chú thích bỏ qua
+
+| Chú thích | Ý nghĩa |
+| --- | --- |
+| `// @ts-ignore` | Bỏ qua lỗi dòng dưới, kể cả khi không còn lỗi |
+| `// @ts-expect-error` | Mong đợi lỗi ở dòng dưới; **báo lỗi nếu hết lỗi** |
+| `// @ts-nocheck` | Bỏ kiểm tra cả tệp |
+
+Ưu tiên `@ts-expect-error` kèm lý do: khi lỗi được sửa thật, chú thích tự báo thừa và bạn dọn đi. Mỗi lần dùng nên là ngoại lệ có chủ đích, không phải thói quen.
+
+## Kiểm tra trong quy trình làm việc
+
+```json title="package.json"
+{
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  }
+}
+```
+
+Chạy `typecheck` trong **CI** để không ai gộp code lỗi kiểu. Editor cho phản hồi tức thời; CI là rào chắn cuối. Với dự án lớn, bật `incremental` hoặc dùng project references để tăng tốc.
+
+## Lỗi thường gặp
+
+- **Tắt `strict`** vì lỗi nhiều, thay vì sửa từng nhóm.
+- **Dùng `@ts-ignore`** tràn lan thay vì sửa gốc rễ.
+- **Thiếu `DOM` trong `lib`** nên không hiểu `document` hay `fetch` (hoặc có thừa `DOM` ở dự án Node).
+- **Chỉ kiểm tra trong editor**, không chạy `tsc --noEmit` trong CI.
+- **Đọc lỗi từ trên xuống** rồi bối rối; nguyên nhân thực nằm ở dòng cuối.
+
+## Tóm tắt
+
+- `tsconfig.json` điều khiển mức nghiêm ngặt và cách biên dịch; `target`, `lib`, `module` quyết định môi trường.
+- Luôn bật `strict` cho dự án mới; cân nhắc `noUncheckedIndexedAccess` và `noImplicitOverride`.
+- `isolatedModules`, `esModuleInterop`, `skipLibCheck` giúp tương thích với công cụ build hiện đại.
+- Đọc lỗi từ dòng cuối lên; sửa lỗi đầu tiên trước; ưu tiên `@ts-expect-error` có lý do.
+- Chạy `tsc --noEmit` trong CI để làm rào chắn cuối.

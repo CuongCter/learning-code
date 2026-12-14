@@ -24,11 +24,9 @@ for (const s of ready) {
     for (const l of s.lessons.filter((x) => !x.soon)) {
       const text = read(s.id, l.slug);
       const words = text.split(/\s+/).filter(Boolean).length;
-      assert.ok(words >= MIN_WORDS || s.id === "typescript", `${l.id}: chỉ ${words} từ`);
-      if (s.id !== "typescript") {
-        assert.match(text, /^## Tóm tắt/m, `${l.id}: thiếu mục Tóm tắt`);
-        assert.ok(l.minutes && l.minutes >= 5, `${l.id}: thiếu số phút đọc`);
-      }
+      assert.ok(words >= MIN_WORDS, `${l.id}: chỉ ${words} từ`);
+      assert.match(text, /^## Tóm tắt/m, `${l.id}: thiếu mục Tóm tắt`);
+      assert.ok(l.minutes && l.minutes >= 5, `${l.id}: thiếu số phút đọc`);
     }
   });
 
@@ -61,7 +59,6 @@ for (const s of ready) {
   });
 
   test(`${s.id}: thẻ và quiz đạt số lượng tối thiểu, id không trùng`, () => {
-    if (s.id === "typescript") return;
     assert.ok(s.cards.length >= MIN_CARDS, `${s.id}: ${s.cards.length} thẻ`);
     assert.ok(s.quizzes.length >= MIN_QUIZZES, `${s.id}: ${s.quizzes.length} câu`);
     for (const list of [s.cards, s.quizzes]) {
@@ -71,7 +68,6 @@ for (const s of ready) {
   });
 
   test(`${s.id}: quiz hợp lệ, có giải thích và đáp án đúng không dồn một vị trí`, () => {
-    if (s.id === "typescript") return;
     const counts = new Map<number, number>();
     for (const q of s.quizzes) {
       assert.ok(q.options.length >= 3, `${q.id}: ít hơn 3 lựa chọn`);

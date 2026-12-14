@@ -1,0 +1,161 @@
+Union là tính năng làm TypeScript khác hẳn các ngôn ngữ kiểu truyền thống: một giá trị có thể thuộc **một trong vài kiểu**, và trình biên dịch theo dõi bạn đang ở trường hợp nào. Bài này nói cách thu hẹp kiểu (narrowing) và mẫu **union phân biệt**, công cụ mạnh nhất để mô hình hoá trạng thái.
+
+## Union và vấn đề của nó
+
+```ts
+function dinhDang(x: string | number): string {
+  return x.toFixed(2);   // Lỗi: string không có toFixed
+}
+```
+
+Với union, bạn chỉ dùng được những gì **chung cho mọi kiểu** trong union. Muốn dùng phần riêng, phải **thu hẹp** (narrow) kiểu bằng cách kiểm tra.
+
+## Thu hẹp bằng typeof
+
+```ts
+function dinhDang(x: string | number): string {
+  if (typeof x === "number") {
+    return x.toFixed(2);       // ở đây x là number
+  }
+  return x.trim();             // ở đây x là string
+}
+```
+
+Trình biên dịch phân tích luồng code: sau nhánh `if` đã xử lý `number`, phần còn lại chỉ có thể là `string`. Quá trình này gọi là **phân tích luồng điều khiển**.
+
+## Các cách thu hẹp khác
+
+```ts
+// Kiểm tra truthy: loại null và undefined
+function doDai(s: string | null | undefined): number {
+  if (!s) return 0;
+  return s.length;               // s là string
+}
+
+// Bằng nhau
+function giong(a: string | number, b: string | boolean) {
+  if (a === b) {
+    a;   // string: chỉ string chung của cả hai
+  }
+}
+
+// instanceof cho class
+function xuLy(loi: Error | string) {
+  return loi instanceof Error ? loi.message : loi;
+}
+
+// in kiểm tra thuộc tính
+interface Chim { bay(): void }
+interface Ca { boi(): void }
+function dichChuyen(con: Chim | Ca) {
+  if ("bay" in con) con.bay();
+  else con.boi();
+}
+```
+
+## Hàm bảo vệ kiểu
+
+Khi logic kiểm tra phức tạp, tự viết **hàm bảo vệ kiểu** (type guard) với kiểu trả về đặc biệt `x is Kieu`:
+
+```ts
+interface Meo { ten: string; keu(): void }
+
+function laMeo(x: unknown): x is Meo {
+  return typeof x === "object" && x !== null && "keu" in x;
+}
+
+function xuLy(x: unknown) {
+  if (laMeo(x)) {
+    x.keu();   // x là Meo trong nhánh này
+  }
+}
+```
+
+Hàm bảo vệ kiểu là một **lời hứa**: nếu bạn viết kiểm tra sai, TypeScript vẫn tin. Hãy viết kiểm tra thật kỹ.
+
+## Union phân biệt
+
+Mẫu quan trọng nhất: mỗi thành viên của union có một thuộc tính chung với **giá trị literal khác nhau** (gọi là thẻ phân biệt):
+
+```ts
+type KetQua =
+  | { loai: "thanh-cong"; du: string[] }
+  | { loai: "loi"; thongBao: string }
+  | { loai: "dang-tai" };
+
+function hienThi(kq: KetQua): string {
+  switch (kq.loai) {
+    case "thanh-cong":
+      return kq.du.join(", ");        // kq có du
+    case "loi":
+      return "Lỗi: " + kq.thongBao;   // kq có thongBao
+    case "dang-tai":
+      return "Đang tải...";
+  }
+}
+```
+
+Kiểm tra `kq.loai` thu hẹp cả đối tượng. Mẫu này mô hình hoá **trạng thái** rất tốt: thay vì một đối tượng có `dang` , `loi`, `du` cùng tồn tại và có thể mâu thuẫn (vừa đang tải vừa có lỗi?), mỗi trạng thái chỉ mang đúng dữ liệu của nó. Cụm từ quen thuộc: **làm cho trạng thái không hợp lệ không thể biểu diễn được**.
+
+## Kiểm tra đầy đủ với never
+
+Khi thêm trạng thái mới vào union, bạn muốn mọi `switch` báo lỗi nếu quên xử lý. Dùng `never`:
+
+```ts
+function khongThe(x: never): never {
+  throw new Error("Trường hợp chưa xử lý: " + JSON.stringify(x));
+}
+
+function hienThi(kq: KetQua): string {
+  switch (kq.loai) {
+    case "thanh-cong": return "...";
+    case "loi": return "...";
+    default: return khongThe(kq);   // Lỗi biên dịch nếu còn thiếu một loai
+  }
+}
+```
+
+Nếu thêm `{ loai: "huy" }` vào `KetQua` mà không thêm `case`, `kq` trong `default` không còn là `never` và trình biên dịch báo lỗi ngay. Đây là cách giữ cho code đồng bộ với kiểu khi dự án lớn dần.
+
+## Enum hay union literal
+
+TypeScript có `enum`:
+
+```ts
+enum Quyen { Doc, Ghi, Xoa }
+```
+
+Nhưng cộng đồng ngày càng ưu tiên **union literal** vì nhẹ hơn (không sinh code JavaScript phụ), dễ tuần tự hoá và hoạt động trơn tru với JSON:
+
+```ts
+type Quyen = "doc" | "ghi" | "xoa";
+```
+
+Khi cần tập hằng số cùng danh sách giá trị, dùng `as const` như bài trước.
+
+## Giao kiểu và union cùng nhau
+
+```ts
+type Co = { id: number };
+type DaXoa = { xoaLuc: Date };
+type HoSo = Co & ({ loai: "ca-nhan"; ten: string } | { loai: "doanh-nghiep"; ma: string });
+```
+
+Giao (`&`) ghép hình dạng; union (`|`) chọn một trong nhiều. Kết hợp hai thứ cho phép mô tả các dữ liệu phức tạp mà vẫn thu hẹp được.
+
+## Lỗi thường gặp
+
+- **Dùng thuộc tính chưa thu hẹp** của union, gặp lỗi "không tồn tại trên kiểu".
+- **Một đối tượng nhiều cờ boolean** (`dangTai`, `loi`) thay vì union phân biệt.
+- **Quên nhánh `default`** hoặc kiểm tra `never` nên thêm trường hợp mới mà không báo lỗi.
+- **Hàm bảo vệ kiểu viết sai** làm kiểu "nói dối".
+- **Dùng `enum` số** gây tương thích kỳ lạ (số bất kỳ gán được cho enum số).
+- **Thu hẹp bằng `typeof x === "object"`** quên rằng `null` cũng là `object`.
+
+## Tóm tắt
+
+- Union là "một trong các kiểu"; chỉ dùng được phần chung cho đến khi thu hẹp.
+- Thu hẹp bằng `typeof`, `instanceof`, `in`, so sánh, kiểm tra truthy và hàm bảo vệ kiểu `x is Kieu`.
+- Union phân biệt dùng thẻ literal chung để mô hình hoá trạng thái, loại bỏ tổ hợp không hợp lệ.
+- Dùng `never` ở nhánh cuối để trình biên dịch báo lỗi khi quên xử lý trường hợp mới.
+- Ưu tiên union literal hơn `enum` trong code hiện đại.

@@ -1,0 +1,177 @@
+Thay vì viết lại gần giống một `interface` nhiều lần (bản chỉ đọc, bản tuỳ chọn, bản chỉ vài trường), TypeScript cho bạn **biến đổi kiểu** có sẵn. Các kiểu tiện ích (utility types) có sẵn trong ngôn ngữ giải quyết hầu hết nhu cầu này. Bài này giới thiệu những cái dùng nhiều nhất và cơ chế nền (kiểu ánh xạ, kiểu điều kiện) để bạn hiểu chúng hoạt động ra sao.
+
+## Một kiểu gốc để làm ví dụ
+
+```ts
+interface NguoiDung {
+  id: number;
+  ten: string;
+  email: string;
+  matKhauBam: string;
+  vaiTro: "admin" | "bien-tap" | "doc-gia";
+}
+```
+
+## Partial và Required
+
+`Partial<T>` biến mọi thuộc tính thành tuỳ chọn, hợp với dữ liệu cập nhật từng phần:
+
+```ts
+function capNhat(id: number, thayDoi: Partial<NguoiDung>) {
+  // thayDoi có thể chỉ có { ten: "Lan" }
+}
+capNhat(1, { ten: "Lan" });             // hợp lệ
+capNhat(1, { email: "a@x.vn", id: 2 }); // hợp lệ
+```
+
+`Required<T>` làm ngược lại: mọi thuộc tính đều bắt buộc.
+
+## Pick và Omit
+
+Chọn hoặc loại bỏ một số thuộc tính:
+
+```ts
+type HoSoCongKhai = Omit<NguoiDung, "matKhauBam" | "email">;
+// { id; ten; vaiTro }
+
+type TheTen = Pick<NguoiDung, "id" | "ten">;
+// { id: number; ten: string }
+
+function xuatRa(n: NguoiDung): HoSoCongKhai {
+  const { matKhauBam, email, ...congKhai } = n;
+  return congKhai;
+}
+```
+
+Rất hợp để **không vô tình lộ** trường nhạy cảm: kiểu trả về của hàm API được suy ra không có `matKhauBam`.
+
+## Readonly
+
+```ts
+const cauHinh: Readonly<{ cong: number; host: string }> = { cong: 3000, host: "localhost" };
+cauHinh.cong = 1;   // Lỗi
+
+const ds: readonly number[] = [1, 2, 3];
+ds.push(4);         // Lỗi: mảng chỉ đọc
+```
+
+## Record
+
+Kiểu đối tượng có khoá thuộc một tập và giá trị cùng kiểu:
+
+```ts
+type VaiTro = NguoiDung["vaiTro"];
+
+const quyen: Record<VaiTro, string[]> = {
+  admin: ["doc", "ghi", "xoa"],
+  "bien-tap": ["doc", "ghi"],
+  "doc-gia": ["doc"],
+};
+```
+
+Nếu sau này thêm vai trò `"khach"` vào `VaiTro`, đối tượng `quyen` báo lỗi vì thiếu khoá: kiểu giữ code đồng bộ.
+
+## Exclude, Extract và NonNullable
+
+Hoạt động trên union:
+
+```ts
+type Tat = "a" | "b" | "c";
+type KhongCoA = Exclude<Tat, "a">;                 // "b" | "c"
+type ChiAvaB = Extract<Tat, "a" | "b">;            // "a" | "b"
+type KhacNull = NonNullable<string | null | undefined>;   // string
+```
+
+## ReturnType, Parameters và Awaited
+
+Lấy kiểu từ một hàm có sẵn, không cần khai báo lại:
+
+```ts
+function taoDon(ten: string, soLuong: number) {
+  return { ma: "D" + Date.now(), ten, soLuong };
+}
+
+type Don = ReturnType<typeof taoDon>;        // { ma: string; ten: string; soLuong: number }
+type ThamSo = Parameters<typeof taoDon>;     // [ten: string, soLuong: number]
+
+async function layDuLieu() { return [1, 2, 3]; }
+type DuLieu = Awaited<ReturnType<typeof layDuLieu>>;   // number[]
+```
+
+Khi hàm đổi, kiểu theo đổi, bạn không phải sửa hai nơi.
+
+## Kiểu ánh xạ (mapped types)
+
+Tiện ích như `Partial` thực chất là kiểu ánh xạ: duyệt qua từng khoá của một kiểu và biến đổi:
+
+```ts
+type TuyChon<T> = {
+  [K in keyof T]?: T[K];
+};
+
+type ChiDoc<T> = {
+  readonly [K in keyof T]: T[K];
+};
+
+type DoiKieu<T> = {
+  [K in keyof T]: string;       // mọi giá trị thành string
+};
+```
+
+`[K in keyof T]` đọc là "với mỗi khoá K của T". Thêm hoặc bớt `?` và `readonly` bằng `+` và `-`:
+
+```ts
+type BatBuoc<T> = { [K in keyof T]-?: T[K] };   // giống Required
+```
+
+Bạn cũng đổi tên khoá được (`as`):
+
+```ts
+type ThemLay<T> = {
+  [K in keyof T as "lay" + Capitalize<string & K>]: () => T[K];
+};
+```
+
+## Kiểu điều kiện
+
+Chọn kiểu dựa trên một điều kiện, như `if` cho kiểu:
+
+```ts
+type LaMang<T> = T extends unknown[] ? true : false;
+type A = LaMang<number[]>;   // true
+type B = LaMang<string>;     // false
+
+type PhanTu<T> = T extends (infer U)[] ? U : T;
+type C = PhanTu<string[]>;   // string
+type D = PhanTu<number>;     // number
+```
+
+`infer U` nói "hãy suy luận kiểu ở vị trí này và đặt tên là U". Đây là cách `ReturnType` và `Awaited` được xây. Kiểu điều kiện phân phối trên union: `PhanTu<string[] | number>` cho `string | number`.
+
+## Kiểu mẫu chuỗi
+
+```ts
+type SuKien = "click" | "focus";
+type TenHandler = `on${Capitalize<SuKien>}`;   // "onClick" | "onFocus"
+```
+
+## Khi nào dùng
+
+- **Dùng tiện ích có sẵn** (`Partial`, `Pick`, `Omit`, `Record`, `ReturnType`) cho 95% nhu cầu.
+- **Viết kiểu ánh xạ hay điều kiện riêng** chỉ khi thấy mình lặp lại một mẫu nhiều lần, hoặc khi viết thư viện.
+- **Giữ kiểu dễ đọc**: một kiểu lồng năm tầng điều kiện thường là dấu hiệu nên đơn giản hoá thiết kế.
+
+## Lỗi thường gặp
+
+- **Viết tay bản sao của interface** thay vì dùng `Pick` hoặc `Omit`, rồi hai bản lệch nhau.
+- **Dùng `Partial` cho dữ liệu bắt buộc**, mất kiểm tra thiếu trường.
+- **Quên rằng `Omit` không kiểm tra khoá có tồn tại**; dùng gõ sai tên vẫn không báo lỗi.
+- **Nhầm `Pick` và `Omit`**: một giữ lại, một loại đi.
+- **Kiểu điều kiện quá phức tạp** làm trình biên dịch chậm và khó đọc.
+
+## Tóm tắt
+
+- Utility types biến đổi kiểu có sẵn: `Partial`, `Required`, `Readonly`, `Pick`, `Omit`, `Record`, `Exclude`, `Extract`, `NonNullable`.
+- `ReturnType`, `Parameters`, `Awaited` lấy kiểu từ hàm, giữ hai nơi luôn đồng bộ.
+- Kiểu ánh xạ `[K in keyof T]` duyệt qua khoá; kiểu điều kiện `T extends U ? X : Y` với `infer` chọn kiểu theo điều kiện.
+- Ưu tiên tiện ích có sẵn; chỉ tự viết khi lặp lại thật sự.

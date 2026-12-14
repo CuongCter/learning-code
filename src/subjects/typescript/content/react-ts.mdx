@@ -1,0 +1,226 @@
+React và TypeScript là cặp đôi phổ biến nhất của frontend hiện đại. Kiểu giúp bạn bắt lỗi truyền sai props, quên xử lý trạng thái và gõ sai tên sự kiện ngay trong editor. Bài này đi qua các mẫu hằng ngày: props, state, sự kiện, hook, context và component generic.
+
+## Component và props
+
+Props là một đối tượng, nên mô tả bằng `interface` hoặc `type`:
+
+```tsx
+interface NutProps {
+  nhan: string;
+  loai?: "chinh" | "phu";
+  voHieu?: boolean;
+  onBam: () => void;
+}
+
+function Nut({ nhan, loai = "chinh", voHieu = false, onBam }: NutProps) {
+  return (
+    <button className={"nut nut-" + loai} disabled={voHieu} onClick={onBam}>
+      {nhan}
+    </button>
+  );
+}
+
+<Nut nhan="Lưu" onBam={() => console.log("lưu")} />;
+<Nut nhan="Lưu" />;                           // Lỗi: thiếu onBam
+<Nut nhan="Lưu" loai="khac" onBam={() => {}} />;   // Lỗi: loai không hợp lệ
+```
+
+Không cần `React.FC`: viết kiểu props trực tiếp cho tham số như trên là cách phổ biến hiện nay, gọn và ít bất ngờ hơn.
+
+## children
+
+Kiểu của nội dung bên trong thẻ là `React.ReactNode`:
+
+```tsx
+import type { ReactNode } from "react";
+
+function The({ tieuDe, children }: { tieuDe: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2>{tieuDe}</h2>
+      {children}
+    </section>
+  );
+}
+```
+
+## useState
+
+Thường TypeScript suy ra kiểu từ giá trị ban đầu. Khi giá trị ban đầu không đủ thông tin (như `null`), khai báo bằng generics:
+
+```tsx
+import { useState } from "react";
+
+function Dem() {
+  const [dem, setDem] = useState(0);            // number
+  const [ten, setTen] = useState("");           // string
+  const [nguoi, setNguoi] = useState<NguoiDung | null>(null);   // cần chỉ rõ
+  const [ds, setDs] = useState<string[]>([]);   // mảng rỗng cần chỉ rõ
+
+  return nguoi ? <p>{nguoi.ten}</p> : <button onClick={() => setDem(dem + 1)}>{dem}</button>;
+}
+
+interface NguoiDung { id: number; ten: string }
+```
+
+`useState<string[]>([])` là bắt buộc vì `[]` một mình bị suy ra là `never[]`. Với trạng thái nhiều hình thái (đang tải, lỗi, có dữ liệu), dùng **union phân biệt** thay vì nhiều cờ boolean.
+
+## Sự kiện
+
+React cung cấp kiểu cho mọi sự kiện. Cách dễ nhất là viết hàm xử lý **ngay tại chỗ** để kiểu được suy ra:
+
+```tsx
+<input onChange={(e) => setTen(e.target.value)} />   // e đã có kiểu đúng
+```
+
+Khi tách hàm ra ngoài, tự khai báo kiểu sự kiện:
+
+```tsx
+import type { ChangeEvent, FormEvent, MouseEvent } from "react";
+
+function Form() {
+  const [ten, setTen] = useState("");
+
+  function doiTen(e: ChangeEvent<HTMLInputElement>) {
+    setTen(e.target.value);
+  }
+
+  function gui(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    console.log(ten);
+  }
+
+  function bam(e: MouseEvent<HTMLButtonElement>) {
+    console.log(e.clientX);
+  }
+
+  return (
+    <form onSubmit={gui}>
+      <input value={ten} onChange={doiTen} />
+      <button onClick={bam}>Gửi</button>
+    </form>
+  );
+}
+```
+
+Mẫu chung: `TenSuKien<KieuPhanTuHTML>`.
+
+## useRef
+
+```tsx
+import { useRef, useEffect } from "react";
+
+function OTimKiem() {
+  const ref = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    ref.current?.focus();      // current có thể null
+  }, []);
+
+  return <input ref={ref} />;
+}
+```
+
+`ref.current` là `HTMLInputElement | null` vì phần tử chưa tồn tại lúc đầu. Dùng `?.` để xử lý an toàn.
+
+## useReducer với union phân biệt
+
+```tsx
+import { useReducer } from "react";
+
+type HanhDong =
+  | { loai: "tang" }
+  | { loai: "giam" }
+  | { loai: "dat"; giaTri: number };
+
+function reducer(dem: number, hanhDong: HanhDong): number {
+  switch (hanhDong.loai) {
+    case "tang": return dem + 1;
+    case "giam": return dem - 1;
+    case "dat": return hanhDong.giaTri;
+  }
+}
+
+function Dem() {
+  const [dem, dispatch] = useReducer(reducer, 0);
+  return <button onClick={() => dispatch({ loai: "dat", giaTri: 10 })}>{dem}</button>;
+}
+```
+
+`dispatch({ loai: "dat" })` thiếu `giaTri` bị báo lỗi, `dispatch({ loai: "xoa" })` cũng vậy. Mọi hành động hợp lệ đều được liệt kê ở một nơi.
+
+## Context
+
+```tsx
+import { createContext, useContext, type ReactNode } from "react";
+
+interface ChuDe {
+  mau: "sang" | "toi";
+  doiMau: () => void;
+}
+
+const ChuDeContext = createContext<ChuDe | null>(null);
+
+export function useChuDe(): ChuDe {
+  const ctx = useContext(ChuDeContext);
+  if (!ctx) throw new Error("useChuDe phải dùng trong ChuDeProvider");
+  return ctx;
+}
+
+export function ChuDeProvider({ children }: { children: ReactNode }) {
+  const [mau, setMau] = useState<"sang" | "toi">("sang");
+  const giaTri: ChuDe = { mau, doiMau: () => setMau(mau === "sang" ? "toi" : "sang") };
+  return <ChuDeContext.Provider value={giaTri}>{children}</ChuDeContext.Provider>;
+}
+```
+
+Giá trị mặc định `null` kèm hook kiểm tra, người dùng hook luôn nhận `ChuDe` (không `null`), và lỗi dùng sai chỗ báo rõ ràng.
+
+## Component generic
+
+```tsx
+interface DanhSachProps<T> {
+  muc: T[];
+  khoa: (m: T) => string | number;
+  hienThi: (m: T) => ReactNode;
+}
+
+function DanhSach<T>({ muc, khoa, hienThi }: DanhSachProps<T>) {
+  return <ul>{muc.map((m) => <li key={khoa(m)}>{hienThi(m)}</li>)}</ul>;
+}
+
+<DanhSach muc={[{ id: 1, ten: "An" }]} khoa={(n) => n.id} hienThi={(n) => n.ten} />;
+```
+
+Tham số kiểu `T` được suy ra từ `muc`, nên `n` trong hai callback có đúng kiểu.
+
+## Props của phần tử HTML
+
+Component bọc phần tử gốc nên nhận mọi thuộc tính của nó:
+
+```tsx
+import type { ComponentProps } from "react";
+
+type NutGocProps = ComponentProps<"button">;
+
+function NutMoi({ className, ...conLai }: NutGocProps) {
+  return <button className={"nut " + (className ?? "")} {...conLai} />;
+}
+```
+
+## Lỗi thường gặp
+
+- **`useState(null)` không chỉ kiểu**, nên `setX(giaTri)` bị báo lỗi.
+- **Dùng `any` cho sự kiện**, mất gợi ý `e.target.value`.
+- **Dùng nhiều cờ boolean cho trạng thái** thay vì union.
+- **Quên xử lý `ref.current` có thể `null`**.
+- **Ép kiểu `as` cho dữ liệu API** trong component thay vì kiểm tra ở lớp dữ liệu.
+- **Quá chú trọng `React.FC`** dù viết kiểu props trực tiếp đơn giản hơn.
+
+## Tóm tắt
+
+- Props là `interface` hoặc `type`; `children` có kiểu `ReactNode`; viết kiểu props trực tiếp cho tham số.
+- `useState<Kieu | null>(null)` và `useState<Kieu[]>([])` cần chỉ rõ kiểu; trạng thái đa dạng dùng union phân biệt.
+- Sự kiện có kiểu dạng `ChangeEvent<HTMLInputElement>`; viết hàm tại chỗ để kiểu tự suy ra.
+- `useRef<HTMLElement>(null)` cho `current` có thể `null`; `useReducer` hợp với union hành động.
+- Context kèm hook kiểm tra `null`; component generic cho danh sách tái sử dụng.

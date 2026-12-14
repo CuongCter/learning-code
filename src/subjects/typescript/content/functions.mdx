@@ -1,0 +1,155 @@
+Hàm là nơi TypeScript phát huy tác dụng nhiều nhất: chữ ký hàm là một **hợp đồng** nói rõ hàm nhận gì và trả gì. Bài này đi qua cách kiểu hoá tham số, giá trị trả về, tham số tuỳ chọn, hàm làm đối số và hàm nạp chồng.
+
+## Kiểu cho tham số và giá trị trả về
+
+```ts
+function tinhTien(donGia: number, soLuong: number): number {
+  return donGia * soLuong;
+}
+
+const tong = tinhTien(50000, 3);   // number
+tinhTien(50000);                   // Lỗi: thiếu đối số
+tinhTien(50000, "3");              // Lỗi: "3" không phải number
+```
+
+Tham số **luôn nên có kiểu** vì TypeScript không thể suy luận từ nơi gọi. Kiểu trả về thì thường bỏ qua được vì được suy luận từ `return`, nhưng với hàm công khai (xuất ra cho nơi khác dùng) nên viết rõ để hợp đồng không vô tình đổi khi bạn sửa thân hàm.
+
+## Tham số tuỳ chọn và giá trị mặc định
+
+```ts
+function chao(ten: string, loiChao?: string): string {
+  return (loiChao ?? "Xin chào") + ", " + ten;
+}
+
+chao("Lan");                 // "Xin chào, Lan"
+chao("Lan", "Chào buổi sáng");
+
+function tinhThue(tien: number, thueSuat = 0.1): number {
+  return tien * thueSuat;    // thueSuat suy ra là number
+}
+```
+
+Tham số có `?` hoặc giá trị mặc định phải đứng **sau** các tham số bắt buộc. Bên trong hàm, tham số `?` có kiểu `string | undefined`.
+
+## Tham số còn lại
+
+```ts
+function tinhTong(...so: number[]): number {
+  return so.reduce((a, b) => a + b, 0);
+}
+tinhTong(1, 2, 3, 4);   // 10
+```
+
+## Hàm trả về nhiều thứ và hàm không trả gì
+
+```ts
+function chiaDu(a: number, b: number): [number, number] {
+  return [Math.floor(a / b), a % b];
+}
+const [thuong, du] = chiaDu(17, 5);   // 3 và 2
+
+function ghiLog(thongDiep: string): void {
+  console.log(thongDiep);
+}
+
+function nemLoi(thongDiep: string): never {
+  throw new Error(thongDiep);          // không bao giờ trả về
+}
+```
+
+## Kiểu của chính hàm
+
+Hàm cũng là giá trị nên có kiểu. Kiểu hàm viết như mũi tên:
+
+```ts
+type PhepToan = (a: number, b: number) => number;
+
+const cong: PhepToan = (a, b) => a + b;     // a và b được suy ra là number
+const nhan: PhepToan = (a, b) => a * b;
+
+function ap(phep: PhepToan, x: number, y: number): number {
+  return phep(x, y);
+}
+ap(cong, 2, 3);   // 5
+ap(nhan, 2, 3);   // 6
+```
+
+Điểm đáng chú ý: khi gán hàm cho một biến đã có kiểu, tham số của hàm **không cần chú thích** vì được suy luận theo ngữ cảnh. Đó là lý do bạn viết `ds.map((x) => x * 2)` mà không cần ghi `x: number`.
+
+## Hàm callback
+
+```ts
+function duyet(ds: number[], lamGi: (phanTu: number, viTri: number) => void): void {
+  for (let i = 0; i < ds.length; i++) lamGi(ds[i], i);
+}
+
+duyet([10, 20], (p, i) => console.log(i + ": " + p));
+```
+
+Một chi tiết hay gây bối rối: callback được phép nhận **ít tham số hơn** kiểu khai báo (vì JavaScript bỏ qua tham số thừa), nhưng không được đòi nhiều hơn:
+
+```ts
+duyet([1], (p) => console.log(p));           // hợp lệ
+duyet([1], (p, i, thua) => console.log(p));  // Lỗi: không có tham số thứ ba
+```
+
+## Nạp chồng hàm
+
+Khi một hàm cho kết quả khác kiểu tuỳ đối số, khai báo nhiều **chữ ký** rồi một phần thân:
+
+```ts
+function lay(id: number): string;
+function lay(ids: number[]): string[];
+function lay(x: number | number[]): string | string[] {
+  return Array.isArray(x) ? x.map((i) => "#" + i) : "#" + x;
+}
+
+const a = lay(5);        // string
+const b = lay([1, 2]);   // string[]
+```
+
+Chữ ký thân (dòng cuối) **không** hiển thị cho người gọi; chỉ các chữ ký phía trên. Cách này gọn hơn nhiều so với trả về union mà người gọi phải thu hẹp. Tuy vậy đừng lạm dụng: thường hai hàm tên khác nhau còn rõ hơn.
+
+## Kiểu của this
+
+Trong hàm thông thường, `this` có thể khó đoán. TypeScript cho khai báo `this` như một tham số giả ở đầu để kiểm soát:
+
+```ts
+interface HopThoai {
+  tieuDe: string;
+  dong(this: HopThoai): void;
+}
+```
+
+Hàm mũi tên không có `this` riêng nên ít gặp rắc rối hơn; trong code hiện đại bạn hiếm khi cần khai báo `this` tường minh.
+
+## Hàm bất đồng bộ
+
+Hàm `async` luôn trả về `Promise`:
+
+```ts
+async function layTen(id: number): Promise<string> {
+  const ph = await fetch("/api/nguoi-dung/" + id);
+  const du = await ph.json();
+  return du.ten;
+}
+```
+
+Phần sau sẽ nói kỹ hơn về `Promise` và kiểu dữ liệu từ mạng.
+
+## Lỗi thường gặp
+
+- **Quên kiểu cho tham số**, nên TypeScript suy ra `any` ngầm và báo lỗi khi bật `strict`.
+- **Đặt tham số tuỳ chọn trước tham số bắt buộc**.
+- **Quên rằng tham số `?` có thể là `undefined`** và dùng thẳng.
+- **Khai báo kiểu hàm với `Function`**: kiểu này quá rộng, hãy viết rõ `(a: number) => string`.
+- **Dùng nạp chồng** khi một union đơn giản là đủ.
+- **Để hàm công khai suy luận kiểu trả về** rồi vô tình đổi hợp đồng khi sửa code.
+
+## Tóm tắt
+
+- Luôn chú thích kiểu cho tham số; kiểu trả về thường suy luận được nhưng nên viết rõ ở hàm công khai.
+- Tham số tuỳ chọn dùng `?` hoặc giá trị mặc định, đặt sau tham số bắt buộc; tham số còn lại dùng `...ten: kieu[]`.
+- Kiểu hàm viết `(a: number) => string`; tham số của hàm gán vào biến có kiểu được suy luận theo ngữ cảnh.
+- `void` cho hàm không trả giá trị, `never` cho hàm không bao giờ kết thúc bình thường.
+- Nạp chồng cho kết quả theo từng kiểu đối số; hàm `async` luôn trả `Promise`.

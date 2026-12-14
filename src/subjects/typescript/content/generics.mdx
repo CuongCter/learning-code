@@ -1,0 +1,164 @@
+**Generics** (kiểu tổng quát) cho phép viết một hàm hay kiểu hoạt động với nhiều kiểu khác nhau mà vẫn giữ nguyên thông tin kiểu. Bạn đã dùng generics mà có thể không biết: `Array<number>`, `Promise<string>`, `Map<string, number>`. Bài này giải thích cách đọc và tự viết chúng.
+
+## Vấn đề generics giải quyết
+
+Hàm lấy phần tử đầu của mảng. Không có generics, bạn chọn giữa hai điều tệ:
+
+```ts
+function dau1(ds: any[]): any {
+  return ds[0];          // mất thông tin kiểu
+}
+
+function dau2(ds: number[]): number {
+  return ds[0];          // chỉ dùng cho số
+}
+```
+
+Generics cho cả hai: dùng được với mọi kiểu **và** giữ kiểu:
+
+```ts
+function dau<T>(ds: T[]): T {
+  return ds[0];
+}
+
+const a = dau([1, 2, 3]);        // a: number
+const b = dau(["x", "y"]);       // b: string
+const c = dau<boolean>([true]);  // chỉ định tường minh, thường không cần
+```
+
+`T` là **tham số kiểu**: một biến đại diện cho kiểu, được điền khi gọi. TypeScript tự suy ra `T` từ đối số, nên bạn hiếm khi phải viết `<boolean>`. Tên `T` chỉ là quy ước; với nhiều tham số hay dùng `T`, `U`, `K`, `V`, hoặc tên có nghĩa như `TKhoa`, `TGiaTri`.
+
+## Generics với nhiều tham số kiểu
+
+```ts
+function ghep<A, B>(a: A, b: B): [A, B] {
+  return [a, b];
+}
+const cap = ghep("An", 9);   // [string, number]
+
+function doiKhoa<K extends string, V>(khoa: K, giaTri: V): Record<K, V> {
+  return { [khoa]: giaTri } as Record<K, V>;
+}
+```
+
+## Ràng buộc với extends
+
+Thường bạn cần `T` có một số khả năng nhất định:
+
+```ts
+function doDai<T extends { length: number }>(x: T): number {
+  return x.length;
+}
+
+doDai("xin chào");        // hợp lệ: string có length
+doDai([1, 2, 3]);         // hợp lệ
+doDai(42);                // Lỗi: number không có length
+```
+
+`T extends { length: number }` đọc là "T là một kiểu bất kỳ **miễn là** có thuộc tính `length` kiểu số". Ràng buộc cho bạn quyền dùng `x.length` trong thân hàm mà vẫn giữ kiểu cụ thể của đối số.
+
+Một ràng buộc rất hữu ích kết hợp với `keyof`:
+
+```ts
+function layThuocTinh<T, K extends keyof T>(doiTuong: T, khoa: K): T[K] {
+  return doiTuong[khoa];
+}
+
+const nguoi = { ten: "Lan", tuoi: 20 };
+const ten = layThuocTinh(nguoi, "ten");     // string
+const tuoi = layThuocTinh(nguoi, "tuoi");   // number
+layThuocTinh(nguoi, "diaChi");              // Lỗi: không phải khoá của nguoi
+```
+
+`K extends keyof T` nghĩa là khoá phải là tên thuộc tính thật sự của `T`, và kiểu trả về `T[K]` là kiểu của đúng thuộc tính đó.
+
+## Interface và type tổng quát
+
+```ts
+interface PhanTrang<T> {
+  du: T[];
+  trang: number;
+  tongSo: number;
+}
+
+const sach: PhanTrang<{ ten: string }> = {
+  du: [{ ten: "A" }],
+  trang: 1,
+  tongSo: 40,
+};
+
+type KetQua<T, E = Error> = { ok: true; giaTri: T } | { ok: false; loi: E };
+
+function thu(): KetQua<number> {
+  return Math.random() > 0.5 ? { ok: true, giaTri: 1 } : { ok: false, loi: new Error("x") };
+}
+```
+
+Tham số kiểu có thể có **giá trị mặc định** (`E = Error`), như tham số hàm.
+
+## Class và hàm tổng quát trong thư viện
+
+Phần lớn bạn *dùng* generics nhiều hơn viết. Ví dụ quen thuộc:
+
+```ts
+const dsSo: Array<number> = [1, 2];
+const ketQua: Promise<string[]> = Promise.resolve(["a"]);
+const bang = new Map<string, { diem: number }>();
+const [dem, datDem] = useState<number>(0);          // React
+const res = await fetch("/api").then((r) => r.json() as Promise<Sach[]>);
+```
+
+Biết đọc `Promise<string[]>` là "lời hứa trả về mảng chuỗi" đã giúp bạn đi được một nửa chặng đường.
+
+## Ví dụ thực tế: hàm lọc có kiểu
+
+```ts
+function loc<T>(ds: T[], dieuKien: (phanTu: T) => boolean): T[] {
+  const kq: T[] = [];
+  for (const p of ds) if (dieuKien(p)) kq.push(p);
+  return kq;
+}
+
+const diem = loc([7, 4, 9], (d) => d >= 5);   // number[], d được suy ra là number
+const ten = loc(["An", "", "Bình"], (s) => s.length > 0);   // string[]
+```
+
+Điều tuyệt vời: `d` và `s` trong callback tự có đúng kiểu mà không cần viết, vì `T` được suy ra từ mảng đầu vào.
+
+## Ràng buộc phụ thuộc và giá trị mặc định
+
+```ts
+function gop<T extends object, U extends object>(a: T, b: U): T & U {
+  return { ...a, ...b };
+}
+const kq = gop({ ten: "An" }, { tuoi: 9 });   // { ten: string } & { tuoi: number }
+```
+
+## Khi nào không nên dùng generics
+
+- Nếu một kiểu tham số **chỉ xuất hiện một lần** trong chữ ký, thường nó chẳng liên kết gì và có thể thay bằng kiểu cụ thể hơn.
+- Nếu hàm chỉ làm việc với một vài kiểu cố định, **union** rõ hơn.
+- Đừng thêm generics "phòng khi cần": mỗi tham số kiểu thêm gánh nặng đọc hiểu.
+
+```ts
+// Thừa generics: T chỉ dùng một lần
+function in1<T>(x: T): void { console.log(x); }
+// Đơn giản hơn
+function in2(x: unknown): void { console.log(x); }
+```
+
+## Lỗi thường gặp
+
+- **Dùng `any` thay vì generics** nên mất liên kết giữa đầu vào và đầu ra.
+- **Quên ràng buộc `extends`** rồi truy cập thuộc tính trên `T` bị báo lỗi.
+- **Chỉ định kiểu tường minh khi không cần**; để suy luận làm việc.
+- **Tạo quá nhiều tham số kiểu**, chữ ký khó đọc.
+- **Ép kiểu `as T`** để làm hài lòng trình biên dịch mà không kiểm tra thật.
+
+## Tóm tắt
+
+- Generics dùng tham số kiểu như `T` để một hàm hay kiểu hoạt động với nhiều kiểu mà không mất thông tin kiểu.
+- `T` thường được suy ra từ đối số; có thể có giá trị mặc định như `E = Error`.
+- Ràng buộc `T extends ...` cho phép dùng khả năng cụ thể; `K extends keyof T` với `T[K]` truy cập thuộc tính an toàn.
+- Gặp `Array<T>`, `Promise<T>`, `Map<K, V>` hằng ngày: học đọc chúng trước khi học viết.
+- Không dùng generics khi tham số kiểu chỉ xuất hiện một lần hoặc khi union là đủ.
