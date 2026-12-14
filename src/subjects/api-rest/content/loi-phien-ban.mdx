@@ -1,0 +1,141 @@
+API sẽ gặp lỗi, và API sẽ thay đổi. Cách bạn **báo lỗi** quyết định client có thể xử lý đẹp hay chỉ biết hiện "có lỗi xảy ra"; cách bạn **thay đổi API** quyết định bạn có làm hỏng ứng dụng của người khác hay không. Bài cuối này gom cả hai.
+
+## Mục tiêu của một phản hồi lỗi
+
+Phản hồi lỗi tốt trả lời ba câu hỏi:
+
+1. **Chuyện gì xảy ra?** (loại lỗi, để máy xử lý)
+2. **Vì sao?** (thông điệp cho con người, chi tiết từng trường)
+3. **Làm gì tiếp?** (thử lại, sửa dữ liệu, đăng nhập lại)
+
+Xấu:
+
+```http
+HTTP/1.1 200 OK
+
+{ "ok": false, "msg": "error" }
+```
+
+Tốt:
+
+```http
+HTTP/1.1 422 Unprocessable Content
+Content-Type: application/json
+
+{
+  "loi": {
+    "ma": "DU_LIEU_KHONG_HOP_LE",
+    "thongDiep": "Một số trường chưa hợp lệ.",
+    "chiTiet": [
+      { "truong": "email", "thongDiep": "Email chưa đúng dạng ten@mien.com." },
+      { "truong": "matKhau", "thongDiep": "Mật khẩu cần ít nhất 8 ký tự." }
+    ],
+    "maTheoDoi": "req_8f3a21"
+  }
+}
+```
+
+Điểm đáng chú ý:
+
+- **Mã HTTP đúng**: `4xx` cho lỗi của client, `5xx` cho lỗi của server; đừng bao giờ trả `200` cho lỗi.
+- **Mã lỗi theo máy** (`DU_LIEU_KHONG_HOP_LE`) ổn định để client viết `switch`; thông điệp cho người đọc có thể đổi hoặc dịch.
+- **Chi tiết theo từng trường** để giao diện hiện lỗi cạnh đúng ô nhập.
+- **Mã theo dõi** (request id) để người dùng báo lỗi và đội kỹ thuật tra đúng log.
+- **Không lộ nội bộ**: không trả stack trace, câu SQL, đường dẫn máy chủ ra ngoài; đó là thông tin cho kẻ tấn công. Ghi chi tiết vào log phía server.
+
+Có chuẩn **Problem Details** (RFC 9457) quy định khuôn mẫu chung với trường `type`, `title`, `status`, `detail`; dùng nó nếu muốn theo chuẩn.
+
+## Chọn mã lỗi cho đúng
+
+| Tình huống | Mã |
+| --- | --- |
+| Body sai cú pháp, thiếu tham số | `400` |
+| Chưa đăng nhập hoặc token sai | `401` |
+| Không có quyền | `403` |
+| Không tồn tại | `404` |
+| Phương thức không hỗ trợ | `405` |
+| Xung đột trạng thái (email đã đăng ký, sửa chồng) | `409` |
+| Dữ liệu đúng cú pháp nhưng sai nghiệp vụ | `422` |
+| Gọi quá nhiều | `429` kèm `Retry-After` |
+| Lỗi không lường trước của server | `500` |
+| Dịch vụ quá tải hoặc đang bảo trì | `503` kèm `Retry-After` |
+
+## Frontend xử lý lỗi theo lớp
+
+```js
+async function guiForm(du) {
+  try {
+    return await goiApi("/dang-ky", { method: "POST", body: du });
+  } catch (loi) {
+    if (loi.status === 422) {
+      // hiện lỗi cạnh từng ô
+      return { loiTruong: Object.fromEntries(loi.chiTiet.loi.chiTiet.map((c) => [c.truong, c.thongDiep])) };
+    }
+    if (loi.status === 409) return { loiChung: "Email này đã được đăng ký." };
+    if (loi.status === 429) return { loiChung: "Bạn thao tác quá nhanh, hãy thử lại sau ít phút." };
+    if (!loi.status) return { loiChung: "Mất kết nối. Kiểm tra mạng rồi thử lại." };
+    return { loiChung: "Có lỗi từ máy chủ. Mã theo dõi: " + (loi.chiTiet?.loi?.maTheoDoi ?? "không có") };
+  }
+}
+```
+
+Mỗi loại lỗi có cách phản ứng khác nhau: sửa dữ liệu, đăng nhập lại, thử lại, hay báo cho hỗ trợ. Đừng gộp tất cả thành một thông báo chung.
+
+## Vì sao API cần phiên bản
+
+Khi API đã có người dùng, **mọi thay đổi làm hỏng cách dùng cũ** đều gây sự cố. Thay đổi **tương thích ngược** (an toàn):
+
+- Thêm endpoint mới.
+- Thêm trường **tuỳ chọn** vào request.
+- Thêm trường mới vào response (client phải bỏ qua trường lạ).
+
+Thay đổi **phá vỡ** (breaking):
+
+- Xoá hoặc đổi tên trường, đổi kiểu dữ liệu, đổi ý nghĩa.
+- Bắt buộc thêm tham số mới.
+- Đổi mã lỗi hoặc thứ tự trả về mà client đang dựa vào.
+
+Khi cần thay đổi phá vỡ, phát hành **phiên bản mới** song song với phiên bản cũ.
+
+## Cách đánh phiên bản
+
+| Cách | Ví dụ | Ghi chú |
+| --- | --- | --- |
+| Trong đường dẫn | `/v1/bai-viet`, `/v2/bai-viet` | Phổ biến nhất, dễ thấy, dễ cache và định tuyến |
+| Trong header | `Accept: application/vnd.example.v2+json` | Gọn đường dẫn, khó thử bằng trình duyệt |
+| Trong query | `/bai-viet?v=2` | Ít dùng |
+
+Quy trình ngừng hỗ trợ phiên bản cũ:
+
+1. Công bố **thời hạn** (ví dụ sáu tháng) và hướng dẫn chuyển đổi.
+2. Gửi header cảnh báo như `Deprecation` và `Sunset` trong phản hồi của phiên bản cũ.
+3. Theo dõi ai còn dùng bản cũ, liên hệ trước khi tắt.
+4. Tắt đúng hẹn, trả `410 Gone` kèm hướng dẫn.
+
+## Là người dùng API: viết client bền vững
+
+- **Bỏ qua trường lạ** trong phản hồi; đừng báo lỗi khi API thêm trường.
+- **Đừng dựa vào thứ tự khoá** hay định dạng chuỗi không được đặt trong hợp đồng.
+- **Ghim phiên bản** (`/v1/`), không dùng "mới nhất".
+- **Đọc ghi chú thay đổi** (changelog) trước khi nâng phiên bản.
+- Có **test hợp đồng** hoặc dùng kiểm tra dữ liệu (Zod) để phát hiện sớm khi API đổi hình dạng.
+
+## Tài liệu hoá
+
+API không có tài liệu coi như không tồn tại. Tối thiểu cần: danh sách endpoint, ví dụ request và response, cách xác thực, bảng mã lỗi, giới hạn tần suất, chính sách phiên bản. Viết đặc tả **OpenAPI** để sinh tài liệu, bộ client và các test tự động từ cùng một nguồn.
+
+## Lỗi thường gặp
+
+- **Trả `200` cho lỗi**.
+- **Lộ stack trace hoặc câu SQL** trong thông báo lỗi.
+- **Đổi tên trường mà không có phiên bản mới**.
+- **Báo lỗi không có mã theo máy** nên client phải so khớp chuỗi.
+- **Tắt phiên bản cũ không báo trước**.
+- **Client báo lỗi khi gặp trường mới** nên API không thể thêm gì.
+
+## Tóm tắt
+
+- Lỗi tốt có mã HTTP đúng, mã lỗi theo máy, thông điệp cho người, chi tiết theo trường và mã theo dõi; không lộ thông tin nội bộ.
+- Frontend xử lý từng loại lỗi theo cách riêng: sửa dữ liệu, đăng nhập lại, thử lại, mất mạng.
+- Thêm trường là tương thích; xoá, đổi tên, đổi kiểu là phá vỡ và cần phiên bản mới.
+- Đánh phiên bản trong đường dẫn, báo ngừng hỗ trợ có thời hạn; client nên bỏ qua trường lạ.

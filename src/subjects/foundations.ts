@@ -22,21 +22,6 @@ export const foundationOutlines = [
     ],
   }),
   outline({
-    id: "api-rest",
-    title: "API và REST",
-    description: "Cách các chương trình nói chuyện với nhau qua mạng và thiết kế API dễ dùng.",
-    icon: "AP",
-    color: "#0369a1",
-    kind: "foundation",
-    level: 2,
-    usedFor: ["Backend", "Frontend", "Mobile"],
-    prerequisites: ["mang-http"],
-    stages: [
-      ["Dùng API", "JSON và phương thức HTTP", "Gọi API với công cụ", "Xác thực bằng token"],
-      ["Thiết kế API", "Tài nguyên và đường dẫn", "Phân trang và lọc", "Xử lý lỗi và phiên bản"],
-    ],
-  }),
-  outline({
     id: "csdl",
     title: "Cơ sở dữ liệu",
     description: "Lưu dữ liệu thế nào cho đúng và nhanh: bảng, khoá, chuẩn hoá, giao dịch, NoSQL.",

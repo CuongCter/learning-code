@@ -1,0 +1,153 @@
+Hầu hết API cần biết **bạn là ai** và **bạn được làm gì**. Hai câu hỏi đó có tên riêng: **xác thực** (authentication, "bạn là ai?") và **phân quyền** (authorization, "bạn được phép làm gì?"). Bài này nói về các cách API nhận diện client, và cách frontend dùng chúng an toàn.
+
+## Xác thực khác phân quyền
+
+| | Xác thực | Phân quyền |
+| --- | --- | --- |
+| Câu hỏi | Bạn là ai? | Bạn được làm gì? |
+| Ví dụ | Đăng nhập bằng email và mật khẩu | Chỉ quản trị viên mới xoá được bài |
+| Lỗi khi thất bại | `401 Unauthorized` | `403 Forbidden` |
+
+Phân quyền luôn xảy ra **sau** xác thực và luôn do **server** quyết định. Ẩn nút "Xoá" ở giao diện chỉ là tiện lợi, không phải bảo mật.
+
+## Các cách xác thực thường gặp
+
+**API key**: một chuỗi bí mật gắn với ứng dụng hoặc tài khoản, thường gửi trong header (`X-API-Key`). Đơn giản, hợp cho nhận diện dự án và giới hạn tần suất, nhưng **không** nhận diện từng người dùng. Khoá nằm trong mã frontend thì ai cũng thấy; chỉ dùng loại khoá được thiết kế để công khai (có giới hạn theo tên miền) hoặc gọi qua server của bạn.
+
+**Basic**: gửi `tên:mật khẩu` mã hoá base64 trong `Authorization: Basic ...`. Base64 chỉ là cách biểu diễn, **không phải mã hoá**; chỉ dùng qua HTTPS và hầu như chỉ cho công cụ nội bộ.
+
+**Bearer token**: client giữ một **token** và gửi mỗi request:
+
+```http
+GET /api/toi HTTP/1.1
+Host: api.example.com
+Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
+```
+
+Đây là cách phổ biến nhất cho API. Ai "cầm" (bear) token đều được xem là chủ của nó, nên token phải được bảo vệ như mật khẩu.
+
+**Cookie phiên**: server đặt cookie `HttpOnly`, trình duyệt tự gửi lại. Rất hợp cho web truyền thống và cho SPA cùng tên miền gốc với API (xem bài Header, cookie và CORS).
+
+## Luồng đăng nhập bằng token
+
+```text
+1. Client:  POST /dang-nhap   { email, matKhau }
+2. Server:  kiểm tra, trả 200 { accessToken, hetHanSau: 900 }
+3. Client:  GET /toi   Authorization: Bearer <accessToken>
+4. Server:  kiểm tra token hợp lệ và còn hạn, trả dữ liệu
+5. Token hết hạn: server trả 401, client xin token mới
+```
+
+Mã trên frontend:
+
+```js
+let accessToken = null;
+
+async function dangNhap(email, matKhau) {
+  const res = await fetch("/api/dang-nhap", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, matKhau }),
+    credentials: "include",           // cho phép nhận cookie refresh
+  });
+  if (!res.ok) throw new Error(res.status === 401 ? "Sai email hoặc mật khẩu" : "Lỗi " + res.status);
+  const { accessToken: moi } = await res.json();
+  accessToken = moi;                  // giữ trong bộ nhớ
+}
+
+async function goiCoToken(duongDan, tuyChon = {}) {
+  const res = await fetch("/api" + duongDan, {
+    ...tuyChon,
+    headers: { ...tuyChon.headers, Authorization: "Bearer " + accessToken },
+  });
+  if (res.status === 401) {
+    // thử làm mới token một lần, rồi gọi lại
+    const lamMoi = await fetch("/api/lam-moi", { method: "POST", credentials: "include" });
+    if (lamMoi.ok) {
+      accessToken = (await lamMoi.json()).accessToken;
+      return fetch("/api" + duongDan, {
+        ...tuyChon,
+        headers: { ...tuyChon.headers, Authorization: "Bearer " + accessToken },
+      });
+    }
+    throw new Error("Phiên đăng nhập đã hết hạn");
+  }
+  return res;
+}
+```
+
+## JWT
+
+**JWT** (JSON Web Token) là một dạng token phổ biến gồm ba phần cách nhau bằng dấu chấm: `header.payload.chữ ký`, mỗi phần mã hoá base64url.
+
+```text
+eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI3IiwicXVleW4iOiJoYyIsImV4cCI6MTc2NzIyNTYwMH0.Zm9vYmFy
+```
+
+Phần payload chứa các "tuyên bố" (claims):
+
+```json
+{ "sub": "7", "ten": "Lan", "vaiTro": "hocvien", "exp": 1767225600 }
+```
+
+`sub` là người dùng, `exp` là thời điểm hết hạn (giây Unix). Hai điều quan trọng cần nhớ:
+
+- **Payload không được mã hoá**: ai cũng đọc được bằng cách giải base64. **Đừng đặt bí mật vào JWT.**
+- **Chữ ký** chứng minh nội dung không bị sửa, và chỉ server biết khoá ký mới tạo hoặc kiểm tra được. Frontend **không** được dùng JWT để quyết định quyền thật; chỉ dùng để hiển thị, còn server kiểm tra lại mọi request.
+
+```js
+function docPayload(token) {
+  const phan = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  return JSON.parse(atob(phan));
+}
+```
+
+## Access token và refresh token
+
+Token truy cập có thời hạn **ngắn** (5 đến 15 phút) để nếu bị lộ thì thiệt hại hạn chế. Để người dùng không phải đăng nhập lại liên tục, server cấp thêm **refresh token** sống lâu hơn (ngày đến tuần), chỉ dùng để xin access token mới và nên:
+
+- Đặt trong cookie `HttpOnly`, `Secure`, `SameSite`.
+- Được **xoay vòng** (mỗi lần dùng cấp cái mới, cái cũ vô hiệu), và thu hồi được ở phía server khi đăng xuất hay nghi ngờ bị lộ.
+
+## Lưu token ở đâu trong trình duyệt
+
+| Nơi | Ưu | Nhược |
+| --- | --- | --- |
+| Bộ nhớ (biến JS) | Không bị đọc từ lần tải trang khác; khó bị XSS lấy lâu dài | Mất khi tải lại trang (cần refresh) |
+| Cookie `HttpOnly` | JS không đọc được; trình duyệt tự gửi | Cần chống CSRF (`SameSite`, token CSRF) |
+| `localStorage` | Dễ dùng, tồn tại lâu | **Mọi script chạy trong trang đọc được**; XSS là mất token |
+
+Khuyến nghị thường gặp: refresh token ở cookie `HttpOnly`, access token ở bộ nhớ.
+
+## OAuth 2.0 và đăng nhập bằng Google
+
+Khi bạn bấm "Đăng nhập với Google", ứng dụng không bao giờ thấy mật khẩu Google của bạn. **OAuth 2.0** cho phép bạn **uỷ quyền** cho ứng dụng truy cập giới hạn, qua luồng:
+
+1. Ứng dụng chuyển bạn sang trang đăng nhập của Google.
+2. Bạn đăng nhập và đồng ý cấp một số quyền (scope).
+3. Google chuyển bạn về ứng dụng kèm một **mã uỷ quyền** dùng một lần.
+4. Ứng dụng (hoặc server của nó) đổi mã đó lấy token. Với ứng dụng trình duyệt, dùng biến thể **Authorization Code với PKCE**.
+
+Nên dùng dịch vụ có sẵn (Firebase Authentication, Auth0, Clerk, hay Auth.js) thay vì tự viết, vì chi tiết rất dễ sai. Ứng dụng học này dùng Firebase Authentication, và Firestore dùng token đó để kiểm tra quy tắc truy cập.
+
+## Giữ bí mật
+
+- Không bao giờ commit token, API key, khoá bí mật.
+- Không in token vào log hay thông báo lỗi.
+- Không đưa token vào URL (lọt vào lịch sử trình duyệt và nhật ký server).
+- Đăng xuất phải xoá token phía client **và** thu hồi phía server.
+
+## Lỗi thường gặp
+
+- **Nhầm 401 với 403**.
+- **Tin quyền trong JWT ở frontend**: kẻ tấn công sửa được giao diện, nhưng không sửa được chữ ký; server mới là nơi kiểm tra.
+- **Token sống quá lâu và lưu ở `localStorage`**.
+- **Đặt dữ liệu nhạy cảm trong payload JWT**.
+- **Tự viết hệ thống đăng nhập** thay vì dùng thư viện đã được kiểm chứng.
+
+## Tóm tắt
+
+- Xác thực trả lời "bạn là ai", phân quyền trả lời "được làm gì"; cả hai do server quyết định.
+- Bearer token gửi trong header `Authorization`; cookie `HttpOnly` là lựa chọn tốt cho phiên web.
+- JWT có chữ ký nhưng payload không mã hoá; access token ngắn hạn cộng refresh token có thể thu hồi.
+- OAuth 2.0 cho phép đăng nhập và uỷ quyền mà không chia sẻ mật khẩu; ưu tiên dùng dịch vụ có sẵn.

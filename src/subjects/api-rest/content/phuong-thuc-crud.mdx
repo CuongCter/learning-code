@@ -1,0 +1,147 @@
+Bạn đã biết các phương thức HTTP. Bài này cho thấy chúng ghép lại thành một bộ thao tác **CRUD** hoàn chỉnh trên một tài nguyên, và cách gọi từng thao tác từ JavaScript, kèm các tình huống thực tế như thử lại và chống gửi trùng.
+
+## CRUD và phương thức HTTP
+
+Hầu hết ứng dụng làm bốn việc với dữ liệu: **C**reate, **R**ead, **U**pdate, **D**elete.
+
+| Việc | Phương thức | Đường dẫn | Mã thành công |
+| --- | --- | --- | --- |
+| Liệt kê | GET | `/ghi-chu` | 200 |
+| Xem một mục | GET | `/ghi-chu/5` | 200 |
+| Tạo | POST | `/ghi-chu` | 201 kèm `Location` |
+| Thay thế toàn bộ | PUT | `/ghi-chu/5` | 200 hoặc 204 |
+| Sửa một phần | PATCH | `/ghi-chu/5` | 200 |
+| Xoá | DELETE | `/ghi-chu/5` | 204 |
+
+PUT yêu cầu gửi **toàn bộ** tài nguyên; trường thiếu có thể bị xoá. PATCH chỉ gửi **phần thay đổi**, hợp với thao tác như đổi tiêu đề mà không đụng nội dung.
+
+## Một lớp gọi API gọn gàng
+
+Thay vì viết `fetch` rải rác, gom vào một hàm dùng chung xử lý lỗi và JSON:
+
+```js
+const GOC = "https://api.example.com";
+
+async function goiApi(duongDan, { method = "GET", body, signal } = {}) {
+  const res = await fetch(GOC + duongDan, {
+    method,
+    headers: {
+      Accept: "application/json",
+      ...(body !== undefined && { "Content-Type": "application/json" }),
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    signal,
+  });
+
+  if (res.status === 204) return null;            // thành công, không có nội dung
+
+  let du = null;
+  try {
+    du = await res.json();
+  } catch {
+    // phản hồi không phải JSON
+  }
+
+  if (!res.ok) {
+    const loi = new Error(du?.thongDiep ?? "Lỗi " + res.status);
+    loi.status = res.status;
+    loi.chiTiet = du;
+    throw loi;
+  }
+  return du;
+}
+
+export const ghiChu = {
+  danhSach: () => goiApi("/ghi-chu"),
+  xem: (id) => goiApi("/ghi-chu/" + id),
+  tao: (du) => goiApi("/ghi-chu", { method: "POST", body: du }),
+  suaMotPhan: (id, du) => goiApi("/ghi-chu/" + id, { method: "PATCH", body: du }),
+  xoa: (id) => goiApi("/ghi-chu/" + id, { method: "DELETE" }),
+};
+```
+
+Dùng:
+
+```js
+const moi = await ghiChu.tao({ tieuDe: "Học REST", noiDung: "Đọc bài 1" });
+await ghiChu.suaMotPhan(moi.id, { tieuDe: "Học REST và JSON" });
+await ghiChu.xoa(moi.id);
+```
+
+Khi `goiApi` ném lỗi, ứng dụng dựa vào `loi.status` để quyết định: `401` chuyển sang trang đăng nhập, `404` báo "không tìm thấy", `422` hiện lỗi từng trường, `5xx` hiện thông báo thử lại.
+
+## Gửi dữ liệu ở đâu
+
+| Loại dữ liệu | Chỗ đặt | Ví dụ |
+| --- | --- | --- |
+| Định danh tài nguyên | **Đường dẫn** | `/ghi-chu/5` |
+| Lọc, tìm kiếm, sắp xếp, phân trang | **Query string** | `?q=react&sapXep=moi` |
+| Nội dung tạo hoặc sửa | **Body** JSON | `{ "tieuDe": "..." }` |
+| Xác thực, định dạng | **Header** | `Authorization`, `Content-Type` |
+
+Đừng đặt dữ liệu nhạy cảm vào đường dẫn hay query vì chúng lưu trong nhật ký máy chủ, lịch sử trình duyệt.
+
+## Tính lặp lại và thử lại an toàn
+
+Mạng không ổn định nên client hay phải thử lại. Điều đó chỉ an toàn nếu thao tác **idempotent**:
+
+- GET, PUT, DELETE: thử lại thoải mái.
+- POST: thử lại có thể tạo **hai bản ghi**. Cách xử lý chuẩn là gửi kèm **khoá chống trùng** (idempotency key) trong header; server nhớ khoá và trả lại kết quả cũ nếu thấy lại.
+
+```js
+async function taoDonHang(du) {
+  const khoa = crypto.randomUUID();                      // tạo một lần cho một ý định
+  for (let lan = 1; lan <= 3; lan++) {
+    try {
+      const res = await fetch("/api/don-hang", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": khoa },
+        body: JSON.stringify(du),
+      });
+      if (res.ok) return res.json();
+      if (res.status < 500) throw new Error("Lỗi " + res.status);  // 4xx: thử lại vô ích
+    } catch (e) {
+      if (lan === 3) throw e;
+    }
+    await new Promise((xong) => setTimeout(xong, 2 ** lan * 300));   // chờ tăng dần
+  }
+}
+```
+
+Chỉ thử lại với **lỗi tạm thời** (lỗi mạng, 5xx, 429), không thử lại lỗi 4xx vì nó sẽ lỗi mãi. Tăng dần thời gian chờ (exponential backoff) để không dồn tải lên server đang gặp khó.
+
+## Huỷ và hết thời gian chờ
+
+```js
+async function layCoGioiHan(duongDan, mili = 5000) {
+  const huy = new AbortController();
+  const hen = setTimeout(() => huy.abort(), mili);
+  try {
+    return await goiApi(duongDan, { signal: huy.signal });
+  } finally {
+    clearTimeout(hen);
+  }
+}
+```
+
+Hiện đại hơn có thể dùng `AbortSignal.timeout(5000)`. Luôn đặt giới hạn thời gian: không có nó, một server treo sẽ làm giao diện chờ mãi.
+
+## Cập nhật đồng thời: ETag và If-Match
+
+Hai người cùng sửa một ghi chú: người sau ghi đè mất thay đổi của người trước. Giải pháp "khoá lạc quan": server gửi `ETag` (phiên bản) khi đọc; client gửi lại trong `If-Match` khi sửa; nếu phiên bản đã đổi, server trả `412 Precondition Failed` hoặc `409 Conflict` và client phải tải lại, hợp nhất rồi thử lại.
+
+## Lỗi thường gặp
+
+- **Dùng POST cho mọi thứ**, bỏ qua ngữ nghĩa phương thức.
+- **PUT chỉ gửi vài trường** làm mất phần còn lại.
+- **Thử lại POST không có khoá chống trùng**.
+- **Thử lại lỗi 4xx** vô hạn.
+- **Quên timeout**.
+- **Phân tích `res.json()` khi mã 204** (không có body) gây lỗi.
+
+## Tóm tắt
+
+- CRUD ứng với GET, POST, PUT hoặc PATCH, DELETE; mỗi thao tác có mã thành công riêng (200, 201, 204).
+- Gom `fetch` vào một hàm dùng chung xử lý JSON, 204 và lỗi.
+- Định danh đi theo đường dẫn, bộ lọc theo query, nội dung theo body, xác thực theo header.
+- Chỉ thử lại thao tác idempotent hoặc POST có khoá chống trùng, với lỗi tạm thời và chờ tăng dần; luôn có timeout.

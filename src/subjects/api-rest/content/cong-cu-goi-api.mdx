@@ -1,0 +1,119 @@
+Trước khi viết một dòng code frontend, bạn nên **thử API bằng tay** để biết nó thật sự trả gì. Công cụ phù hợp giúp tách lỗi của API ra khỏi lỗi trong ứng dụng của bạn. Bài này giới thiệu `curl`, các công cụ có giao diện và DevTools của trình duyệt.
+
+## Vì sao phải thử API độc lập
+
+Khi giao diện không hiện dữ liệu, nguyên nhân có thể ở nhiều chỗ: URL sai, thiếu token, server lỗi, dữ liệu hình dạng khác dự kiến, hay lỗi trong code React của bạn. Gọi API trực tiếp bằng công cụ cho bạn biết ngay API có đúng không, thu hẹp phạm vi tìm lỗi.
+
+## curl
+
+`curl` có sẵn trên hầu hết hệ điều hành, hợp với script và chia sẻ cách tái hiện lỗi cho đồng đội.
+
+```bash
+# GET đơn giản
+curl https://jsonplaceholder.typicode.com/todos/1
+
+# In cả header phản hồi (-i), chỉ in header (-I), chi tiết (-v)
+curl -i https://jsonplaceholder.typicode.com/todos/1
+
+# Làm đẹp JSON bằng jq
+curl -s https://jsonplaceholder.typicode.com/todos/1 | jq .
+
+# Tham số query
+curl "https://jsonplaceholder.typicode.com/posts?userId=1&_limit=2"
+
+# POST JSON
+curl -X POST https://jsonplaceholder.typicode.com/posts \
+  -H "Content-Type: application/json" \
+  -d '{"title": "Xin chào", "body": "Nội dung", "userId": 1}'
+
+# Gửi token
+curl https://api.example.com/toi \
+  -H "Authorization: Bearer $TOKEN"
+
+# Chỉ in mã trạng thái
+curl -s -o /dev/null -w "%{http_code}\n" https://example.com/khong-co
+```
+
+Các cờ cần nhớ: `-X` đặt phương thức, `-H` thêm header, `-d` gửi body, `-s` im lặng (không thanh tiến trình), `-o` ghi ra file, `-L` đi theo chuyển hướng. Với `jq` bạn lọc trường: `jq '.[] | {id, title}'`.
+
+Lưu ý: đặt token trong **biến môi trường** (`$TOKEN`) thay vì gõ thẳng vào lệnh, vì lệnh còn nằm trong lịch sử shell.
+
+## Công cụ có giao diện
+
+Postman, Insomnia, Bruno hay tiện ích REST Client của VS Code cho phép:
+
+- Lưu từng request thành **bộ sưu tập** (collection) để dùng lại và chia sẻ.
+- Dùng **biến môi trường** (địa chỉ gốc, token) để chuyển nhanh giữa máy phát triển, thử nghiệm và thật.
+- Xem phản hồi có định dạng, kiểm tra thời gian, viết kiểm tra tự động.
+
+Với VS Code, file `.http` trong dự án là một cách nhẹ nhàng để ghi lại các request ngay trong kho Git:
+
+```http
+@goc = https://jsonplaceholder.typicode.com
+
+### Danh sách bài viết
+GET {{goc}}/posts?_limit=2
+Accept: application/json
+
+### Tạo bài viết
+POST {{goc}}/posts
+Content-Type: application/json
+
+{
+  "title": "Học API",
+  "body": "Nội dung",
+  "userId": 1
+}
+```
+
+Đừng commit file có token thật; dùng biến lấy từ file riêng đã ghi vào `.gitignore`.
+
+## DevTools của trình duyệt
+
+Tab **Network** cho thấy mọi request mà trang của bạn gửi:
+
+- Lọc theo **Fetch/XHR** để chỉ xem lời gọi API.
+- Bấm vào một request xem **Headers** (URL, phương thức, mã, header), **Payload** (thứ bạn gửi), **Response** (thứ nhận được), **Timing** (thời gian từng pha).
+- Chuột phải, **Copy as cURL**: sao chép đúng lời gọi đang lỗi để chạy lại trong terminal hoặc gửi cho người viết API.
+- Điều tiết tốc độ mạng (Throttling: "Slow 3G", "Offline") để kiểm tra giao diện khi mạng chậm hoặc mất.
+- Chặn một URL để kiểm tra giao diện khi API lỗi.
+
+Quy trình gỡ lỗi nên theo: xem Network có request không → mã trạng thái gì → body phản hồi nói gì → khớp với giả định trong code không.
+
+## API giả để phát triển
+
+Khi backend chưa xong hoặc cần dữ liệu cố định, dùng:
+
+- **JSON Server**: biến một file `db.json` thành REST API đầy đủ chỉ bằng một lệnh.
+- **MSW** (Mock Service Worker): chặn request ngay trong trình duyệt hoặc test và trả dữ liệu giả; dùng được cả trong test tự động.
+
+```bash
+npx json-server db.json
+# GET http://localhost:3000/posts, POST, PATCH, DELETE đều chạy
+```
+
+Hai lợi ích: frontend và backend làm song song; test không phụ thuộc mạng.
+
+## Đọc tài liệu API và OpenAPI
+
+API tốt có **đặc tả OpenAPI** (file YAML hoặc JSON) mô tả mọi endpoint. Từ đó công cụ như Swagger UI sinh trang tài liệu có nút "Try it out", và có thể sinh sẵn code client. Khi đọc tài liệu, tìm ngay: địa chỉ gốc, cách xác thực, ví dụ request và response, danh sách mã lỗi, giới hạn tần suất gọi.
+
+## Giới hạn tần suất và lịch sự
+
+API công khai thường giới hạn số lần gọi (rate limit). Dấu hiệu: mã `429` và header như `Retry-After`, `X-RateLimit-Remaining`. Việc cần làm: đọc header, dừng và chờ khi bị giới hạn, lưu đệm kết quả, không gọi trong vòng lặp không giới hạn.
+
+## Lỗi thường gặp
+
+- **Quên `Content-Type: application/json`** khi POST nên server không đọc được body.
+- **Sai nháy trong `-d`** (đặc biệt trên Windows PowerShell, nơi quy tắc nháy khác Bash).
+- **Dán token thật vào file commit lên Git**.
+- **Chỉ thử trong code ứng dụng**, khó phân biệt lỗi API với lỗi giao diện.
+- **Nhầm lỗi CORS của trình duyệt với lỗi API**: `curl` gọi được nhưng `fetch` bị chặn nghĩa là server thiếu header CORS.
+
+## Tóm tắt
+
+- Thử API độc lập để tách lỗi API khỏi lỗi giao diện.
+- `curl` với `-X`, `-H`, `-d`, `-i`, `-s`; `jq` để đọc JSON; token để ở biến môi trường.
+- Postman, Insomnia, Bruno hoặc file `.http` giúp lưu và chia sẻ request.
+- DevTools Network: lọc Fetch/XHR, xem payload và response, "Copy as cURL", điều tiết mạng.
+- Dùng JSON Server hoặc MSW khi backend chưa sẵn sàng; tôn trọng giới hạn tần suất.

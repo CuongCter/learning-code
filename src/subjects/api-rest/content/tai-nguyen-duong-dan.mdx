@@ -1,0 +1,132 @@
+Dùng API là một nửa câu chuyện; nửa còn lại là **thiết kế** API sao cho người khác (kể cả bản thân bạn sáu tháng sau) đoán được cách dùng mà không cần đọc nhiều tài liệu. Bài này nói về cách đặt tên tài nguyên và đường dẫn, và cách cấu trúc dữ liệu trả về.
+
+## Tư duy tài nguyên
+
+REST xoay quanh **danh từ** (tài nguyên), còn **động từ** do phương thức HTTP đảm nhiệm.
+
+| Nên | Không nên |
+| --- | --- |
+| `GET /bai-viet` | `GET /layDanhSachBaiViet` |
+| `POST /bai-viet` | `POST /taoBaiViet` |
+| `DELETE /bai-viet/5` | `GET /xoaBaiViet?id=5` |
+
+Quy ước đặt tên đường dẫn:
+
+- **Danh từ số nhiều** cho tập hợp: `/mon`, `/bai-viet`, `/nguoi-dung`.
+- **Chữ thường, nối bằng gạch ngang**: `/bai-viet`, không `/baiViet` hay `/Bai_Viet`.
+- **Id nằm trong đường dẫn**: `/bai-viet/5`.
+- Không đưa **đuôi file hay phiên bản kiểu cũ** lẫn lộn; quy ước nhất quán là quan trọng nhất.
+
+## Tài nguyên lồng nhau
+
+Khi một tài nguyên thuộc về tài nguyên khác, lồng đường dẫn thể hiện quan hệ:
+
+```text
+GET  /mon/7/bai             các bài của môn 7
+POST /mon/7/bai             thêm bài vào môn 7
+GET  /mon/7/bai/3           bài 3 của môn 7
+GET  /nguoi-dung/12/don-hang
+```
+
+Chỉ lồng **một hoặc hai cấp**. Nếu đường dẫn thành `/a/1/b/2/c/3/d/4` thì khó dùng; thay vào đó cho tài nguyên sâu một địa chỉ riêng cấp cao (`/bai/3`) và dùng query để lọc theo cha (`/bai?monId=7`).
+
+## Hành động không vừa với CRUD
+
+Có việc không phải là tạo, sửa hay xoá một danh từ: đăng nhập, gửi email, huỷ đơn. Có hai cách chấp nhận được:
+
+- Mô hình thành **tài nguyên**: `POST /phien-dang-nhap`, `POST /don-hang/9/huy` (tạo một "lần huỷ").
+- Dùng **động từ ở cuối đường dẫn** cho hành động thật sự: `POST /don-hang/9:huy`.
+
+Điều quan trọng là **nhất quán** trong cả API, không phải chọn cách nào.
+
+## Thiết kế dữ liệu trả về
+
+Ví dụ phản hồi tốt cho một tài nguyên:
+
+```json
+{
+  "id": 5,
+  "tieuDe": "Học REST",
+  "trangThai": "da-dang",
+  "taoLuc": "2026-03-14T09:30:00Z",
+  "tacGia": { "id": 12, "ten": "Lan" },
+  "lienKet": { "tacGia": "/nguoi-dung/12" }
+}
+```
+
+Nguyên tắc:
+
+- **Đặt tên trường nhất quán** (một kiểu: `camelCase` hoặc `snake_case`) trong toàn API.
+- **Id** ổn định, không đoán được thứ tự nếu có vấn đề bảo mật (UUID thay vì số tăng dần).
+- **Ngày giờ ISO 8601**, luôn kèm múi giờ (`Z` hoặc `+07:00`).
+- **Giá trị liệt kê** (`trangThai`) dùng chuỗi có nghĩa chứ không phải số bí ẩn.
+- **Không để lộ trường nội bộ** (mật khẩu đã băm, ghi chú quản trị): chỉ trả những gì client cần.
+- Mảng trống là `[]`, không phải `null`; trường chưa có giá trị là `null` nhất quán, không lúc `null` lúc thiếu hẳn.
+
+Với danh sách, bọc trong đối tượng để mở rộng được (thêm tổng số, trang tiếp theo) mà không phá client cũ:
+
+```json
+{
+  "du": [{ "id": 1 }, { "id": 2 }],
+  "tong": 57,
+  "trangTiep": "/bai-viet?trang=2"
+}
+```
+
+Trả mảng trần `[...]` ở gốc thì sau này muốn thêm thông tin kèm theo sẽ phải đổi cấu trúc và làm hỏng người dùng hiện tại.
+
+## Tạo, sửa, xoá: phản hồi mong đợi
+
+| Thao tác | Mã | Body trả về |
+| --- | --- | --- |
+| Tạo thành công | `201 Created` | Tài nguyên vừa tạo, kèm header `Location: /bai-viet/58` |
+| Sửa thành công | `200 OK` | Tài nguyên sau khi sửa |
+| Xoá thành công | `204 No Content` | Không có |
+| Xoá một mục không tồn tại | `404` hoặc `204` | Chọn một cách và nhất quán |
+
+Trả lại tài nguyên sau khi tạo hoặc sửa giúp client khỏi phải gọi thêm một lần GET để biết giá trị cuối (id, thời điểm tạo do server đặt).
+
+## Nên trả những trường nào
+
+Có hai nhu cầu đối nghịch: client muốn **ít dữ liệu** (nhanh, tiết kiệm) hoặc **đủ dữ liệu** (khỏi gọi thêm). Các cách:
+
+- Cho phép chọn trường: `GET /bai-viet?fields=id,tieuDe`.
+- Cho phép kéo quan hệ kèm theo: `GET /bai-viet/5?embed=tacGia`.
+- Hoặc dùng GraphQL nếu nhu cầu này xuất hiện ở khắp nơi.
+
+## Idempotency và an toàn trong thiết kế
+
+Mỗi endpoint cần tuân thủ ngữ nghĩa phương thức:
+
+- GET không thay đổi dữ liệu và có thể lưu đệm.
+- PUT và DELETE gọi lại cho cùng kết quả.
+- POST có thể nhận **khoá chống trùng** nếu việc tạo đắt hoặc nhạy cảm (thanh toán).
+
+## Ví dụ: API của một ứng dụng học
+
+```text
+GET    /mon                        danh sách môn
+GET    /mon/javascript             một môn
+GET    /mon/javascript/bai         các bài của môn
+POST   /nguoi-dung/12/tien-do      đánh dấu hoàn thành bài (tạo bản ghi tiến độ)
+DELETE /nguoi-dung/12/tien-do/ham  bỏ đánh dấu
+GET    /nguoi-dung/12/the-on-tap?den-han=true
+```
+
+Hãy nhìn: bạn đoán được cách dùng gần như không cần tài liệu. Đó là mục tiêu.
+
+## Lỗi thường gặp
+
+- **Động từ trong đường dẫn** (`/getUser`, `/deletePost`).
+- **Dùng GET cho thao tác thay đổi dữ liệu**.
+- **Lồng quá sâu**.
+- **Trả mảng trần** ở gốc nên không mở rộng được.
+- **Tên trường không nhất quán** giữa các endpoint.
+- **Lộ trường nội bộ** trong phản hồi.
+
+## Tóm tắt
+
+- Tài nguyên là danh từ số nhiều, chữ thường nối gạch ngang; động từ nằm ở phương thức HTTP.
+- Lồng đường dẫn một hoặc hai cấp để diễn tả quan hệ; hành động đặc biệt được mô hình hoá nhất quán.
+- Dữ liệu trả về: tên trường nhất quán, ngày ISO 8601, bọc danh sách trong đối tượng, không lộ trường nội bộ.
+- Tạo trả 201 kèm `Location`, sửa trả 200, xoá trả 204.

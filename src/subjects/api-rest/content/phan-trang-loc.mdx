@@ -1,0 +1,131 @@
+Một bảng có mười nghìn dòng không thể trả về trong một lần. API thật luôn có **phân trang** (chia thành từng phần), **lọc**, **sắp xếp** và **tìm kiếm**. Cả người thiết kế API lẫn người dùng API (frontend) đều cần hiểu các kỹ thuật này, vì chọn sai làm giao diện chậm, trùng lặp hoặc bỏ sót dữ liệu.
+
+## Vì sao phải phân trang
+
+- **Hiệu năng**: ít dữ liệu hơn trên mạng và ít việc hơn cho cơ sở dữ liệu.
+- **Bộ nhớ**: trình duyệt và máy chủ không phải giữ cả tập dữ liệu.
+- **Trải nghiệm**: người dùng thấy kết quả đầu tiên nhanh hơn.
+
+Quy tắc: **mọi endpoint trả danh sách đều phải có giới hạn tối đa**, kể cả khi client không yêu cầu. Nếu không, một lời gọi vô tình có thể kéo cả cơ sở dữ liệu.
+
+## Phân trang bằng offset
+
+Cách đơn giản nhất: "bỏ qua N mục, lấy M mục".
+
+```text
+GET /bai-viet?trang=3&moiTrang=20
+GET /bai-viet?offset=40&limit=20
+```
+
+Cơ sở dữ liệu dịch thành SQL kiểu `LIMIT 20 OFFSET 40`. Phản hồi thường kèm tổng số để vẽ thanh phân trang:
+
+```json
+{
+  "du": [{ "id": 41 }, { "id": 42 }],
+  "trang": 3,
+  "moiTrang": 20,
+  "tong": 157,
+  "tongTrang": 8
+}
+```
+
+Công thức: `tongTrang = Math.ceil(tong / moiTrang)`, vị trí bắt đầu `offset = (trang - 1) * moiTrang`.
+
+**Nhược điểm của offset:**
+
+- **Chậm khi sâu**: để lấy trang 5.000, cơ sở dữ liệu vẫn phải duyệt qua 100.000 dòng đầu rồi bỏ đi.
+- **Dữ liệu trôi**: nếu có bản ghi mới chèn vào đầu trong lúc người dùng chuyển từ trang 1 sang 2, một mục bị đẩy xuống và xuất hiện **hai lần**; ngược lại xoá thì **bỏ sót** một mục.
+
+Offset phù hợp cho giao diện có số trang và dữ liệu không quá lớn, ít biến động (bảng quản trị).
+
+## Phân trang bằng con trỏ (cursor)
+
+Thay vì "trang số mấy", client nói "lấy tiếp **sau mục này**":
+
+```text
+GET /bai-viet?limit=20
+GET /bai-viet?limit=20&sau=eyJpZCI6NjB9
+```
+
+```json
+{
+  "du": [ /* 20 mục */ ],
+  "conTiep": true,
+  "conTroTiep": "eyJpZCI6NjB9"
+}
+```
+
+Con trỏ thường là một chuỗi mờ (mã hoá phần khoá sắp xếp của mục cuối, ví dụ id hoặc thời gian tạo). Server dùng nó như điều kiện: `WHERE id < 60 ORDER BY id DESC LIMIT 20`, tận dụng chỉ mục nên **nhanh dù sâu đến đâu** và **không trùng, không sót** khi dữ liệu đổi.
+
+Đổi lại, bạn không nhảy thẳng tới "trang 50" được, chỉ đi tiếp hoặc lùi từng bước. Cursor là lựa chọn mặc định cho nguồn cấp (feed), danh sách cuộn vô hạn và tập dữ liệu lớn. Firestore (dùng trong ứng dụng này) cũng làm việc theo kiểu con trỏ với `startAfter`.
+
+| | Offset | Cursor |
+| --- | --- | --- |
+| Nhảy tới trang bất kỳ | Có | Không |
+| Hiệu năng khi sâu | Kém dần | Ổn định |
+| Dữ liệu thay đổi giữa chừng | Có thể trùng hoặc sót | Ổn định |
+| Phù hợp | Bảng quản trị có số trang | Feed, cuộn vô hạn, dữ liệu lớn |
+
+## Lọc, sắp xếp, tìm kiếm
+
+Đưa điều kiện vào query string, đặt tên rõ ràng:
+
+```text
+GET /bai-viet?trangThai=da-dang&tacGia=12
+GET /bai-viet?taoTu=2026-01-01&taoDen=2026-03-31
+GET /bai-viet?sapXep=-taoLuc,tieuDe        # dấu - là giảm dần
+GET /bai-viet?q=react+hook                 # tìm kiếm toàn văn
+```
+
+Lưu ý khi thiết kế:
+
+- **Chỉ cho lọc và sắp xếp theo trường có chỉ mục**; nếu không, một truy vấn có thể quét cả bảng.
+- **Giới hạn giá trị cho phép** (danh sách trắng) với `sapXep` để tránh bị lợi dụng.
+- **Luôn kết hợp với phân trang** và đặt thứ tự **ổn định**: sắp xếp phụ theo id để các mục bằng giá trị không đổi chỗ ngẫu nhiên giữa các trang.
+
+## Phía frontend: dùng phân trang đúng cách
+
+Hàm tải tất cả trang theo con trỏ (khi thật sự cần toàn bộ):
+
+```js
+async function layTatCa(duongDan) {
+  const tatCa = [];
+  let sau = null;
+  do {
+    const url = duongDan + "?limit=100" + (sau ? "&sau=" + encodeURIComponent(sau) : "");
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("Lỗi " + res.status);
+    const { du, conTiep, conTroTiep } = await res.json();
+    tatCa.push(...du);
+    sau = conTiep ? conTroTiep : null;
+  } while (sau);
+  return tatCa;
+}
+```
+
+Với giao diện, các điểm cần lo:
+
+- **Đưa trang và bộ lọc lên URL** để chia sẻ được và dùng nút Back.
+- **Quay về trang 1 khi đổi bộ lọc hoặc từ khoá**.
+- Dùng `AbortController` huỷ yêu cầu cũ khi người dùng đổi trang nhanh, tránh kết quả cũ đè kết quả mới.
+- **Debounce** ô tìm kiếm (chờ ngừng gõ 300 ms) để không gọi API ở mỗi phím.
+- Cuộn vô hạn: dùng `IntersectionObserver` để biết người dùng cuộn tới cuối, rồi tải trang kế.
+- Hiện trạng thái **đang tải thêm**, **hết dữ liệu** và **lỗi** ở từng trang.
+
+Công thức phân trang cũng là một phép tính thuần túy bạn tự viết được; hãy thử ở phần bài tập của môn React.
+
+## Lỗi thường gặp
+
+- **Không giới hạn kích thước trang** ở server.
+- **Dùng offset cho feed biến động** nên mục bị lặp hoặc sót.
+- **Sắp xếp không ổn định**, các mục nhảy giữa các trang.
+- **Lọc theo trường không có chỉ mục** làm truy vấn chậm dần.
+- **Quên đặt lại trang** khi đổi bộ lọc.
+- **Quên huỷ yêu cầu cũ**: kết quả trả về lộn xộn thứ tự.
+
+## Tóm tắt
+
+- Phân trang bắt buộc với danh sách; luôn có giới hạn tối đa ở server.
+- Offset đơn giản, nhảy được tới trang bất kỳ nhưng chậm khi sâu và dễ trùng hoặc sót; cursor ổn định và nhanh, hợp feed và dữ liệu lớn.
+- Lọc, sắp xếp, tìm kiếm qua query string, với trường có chỉ mục, thứ tự ổn định.
+- Frontend: đưa trang và bộ lọc vào URL, debounce tìm kiếm, huỷ yêu cầu cũ, xử lý đủ trạng thái tải.
