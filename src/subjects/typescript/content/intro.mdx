@@ -1,0 +1,53 @@
+TypeScript là JavaScript có thêm **hệ thống kiểu**. Bạn viết code như bình thường, nhưng trình biên dịch kiểm tra giúp bạn những lỗi như gọi hàm sai tham số hay truy cập thuộc tính không tồn tại, ngay trước khi chạy.
+
+## Vì sao nên dùng
+
+- Lỗi hiện ra ngay trong editor, không phải đợi đến lúc chạy.
+- Gợi ý code chính xác hơn vì editor biết hình dạng của dữ liệu.
+- Sửa code lớn an toàn hơn: đổi tên một trường thì mọi chỗ dùng sai đều báo lỗi.
+
+## Ví dụ đầu tiên
+
+Đoạn JavaScript dưới đây chạy được nhưng có lỗi ẩn:
+
+```js
+function tinhTong(a, b) {
+  return a + b;
+}
+
+tinhTong("1", 2); // "12", không phải 3
+```
+
+Thêm kiểu cho tham số, TypeScript báo lỗi ngay:
+
+```ts title="tong.ts"
+function tinhTong(a: number, b: number): number {
+  return a + b;
+}
+
+tinhTong("1", 2); // Lỗi: "1" không phải number
+```
+
+> Kiểu chỉ tồn tại lúc biên dịch. Khi chạy, TypeScript được chuyển thành JavaScript thường.
+
+## Cài đặt nhanh
+
+Trong một thư mục trống, chạy các lệnh sau:
+
+```bash
+npm init -y
+npm install -D typescript
+npx tsc --init
+```
+
+Sau đó tạo file `.ts` và biên dịch bằng `npx tsc`.
+
+## Tóm tắt
+
+| Khái niệm | Ý nghĩa |
+| --- | --- |
+| Kiểu (type) | Mô tả hình dạng của giá trị |
+| Biên dịch | Kiểm tra kiểu rồi sinh ra JavaScript |
+| `tsconfig.json` | Cấu hình mức độ nghiêm ngặt của trình biên dịch |
+
+Bài tiếp theo sẽ đi qua các kiểu cơ bản.

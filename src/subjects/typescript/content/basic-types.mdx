@@ -1,0 +1,60 @@
+Bài này giới thiệu các kiểu dùng hằng ngày và cách TypeScript tự suy ra kiểu cho bạn.
+
+## Kiểu nguyên thủy
+
+```ts
+const ten: string = "Lan";
+const tuoi: number = 28;
+const dangHoc: boolean = true;
+```
+
+Thực tế bạn hiếm khi phải viết kiểu ở đây. TypeScript **suy luận** từ giá trị gán:
+
+```ts
+const ten = "Lan"; // kiểu string
+let diem = 9; // kiểu number
+diem = "mười"; // Lỗi: không gán string cho number
+```
+
+## Mảng và đối tượng
+
+```ts
+const diemSo: number[] = [8, 9, 10];
+
+const nguoiDung: { ten: string; tuoi: number; email?: string } = {
+  ten: "Lan",
+  tuoi: 28,
+};
+```
+
+Dấu `?` sau `email` nghĩa là trường này có thể không có.
+
+## Type và interface
+
+Đặt tên cho một hình dạng để dùng lại:
+
+```ts
+interface NguoiDung {
+  ten: string;
+  tuoi: number;
+}
+
+type TrangThai = "dang-hoc" | "da-xong" | "tam-dung";
+```
+
+`TrangThai` là **union của các chuỗi cố định**. Gán giá trị ngoài ba chuỗi này sẽ báo lỗi.
+
+## `unknown` khác `any`
+
+- `any` tắt kiểm tra kiểu: dùng gì cũng được, kể cả sai.
+- `unknown` buộc bạn kiểm tra kiểu trước khi dùng.
+
+```ts
+function inDo(giaTri: unknown) {
+  if (typeof giaTri === "string") {
+    console.log(giaTri.toUpperCase()); // an toàn: đã thu hẹp về string
+  }
+}
+```
+
+Nên ưu tiên `unknown` mỗi khi chưa chắc kiểu của dữ liệu.

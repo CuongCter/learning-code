@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { CSSProperties } from "react";
 import { getSubject, getSubjects } from "@/core/registry";
+import { LessonRow } from "@/core/ui/LessonRow";
 
 export function generateStaticParams() {
   return getSubjects().map((s) => ({ subject: s.id }));
@@ -55,14 +56,13 @@ export default async function SubjectPage({
                 const lesson = lessonById.get(id);
                 if (!lesson) return null;
                 return (
-                  <li
-                    key={id}
-                    className="flex items-center justify-between gap-4 px-4 py-3 text-sm"
-                  >
-                    <span>{lesson.title}</span>
-                    {lesson.minutes && (
-                      <span className="shrink-0 text-muted">{lesson.minutes} phút</span>
-                    )}
+                  <li key={id}>
+                    <LessonRow
+                      subjectId={s.id}
+                      lessonId={lesson.id}
+                      title={lesson.title}
+                      minutes={lesson.minutes}
+                    />
                   </li>
                 );
               })}

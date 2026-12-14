@@ -7,8 +7,13 @@ export const typescript: SubjectManifest = {
   icon: "TS",
   color: "#3178c6",
   supports: ["lesson", "flashcard", "quiz"],
-  roadmap: [{ id: "basics", title: "Cơ bản", lessonIds: ["intro"] }],
-  lessons: [{ id: "intro", title: "Giới thiệu", slug: "intro", minutes: 5 }],
+  roadmap: [
+    { id: "basics", title: "Cơ bản", lessonIds: ["intro", "basic-types"] },
+  ],
+  lessons: [
+    { id: "intro", title: "Giới thiệu", slug: "intro", minutes: 5 },
+    { id: "basic-types", title: "Các kiểu cơ bản", slug: "basic-types", minutes: 8 },
+  ],
   cards: [
     {
       id: "c1",
