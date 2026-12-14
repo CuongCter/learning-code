@@ -1,0 +1,132 @@
+Hai nguồn rủi ro lớn của một ứng dụng hiện đại không nằm trong code bạn viết: **bí mật** (khoá API, mật khẩu cơ sở dữ liệu, token) rò rỉ, và **thư viện bên thứ ba** có lỗ hổng. Phần lớn ứng dụng JavaScript kéo theo hàng trăm đến hàng nghìn gói phụ thuộc, nên đây là mặt tấn công rất thực tế. Bài cuối này nói cách quản lý cả hai và tổng kết bức tranh bảo mật ứng dụng.
+
+## Bí mật là gì
+
+Bất cứ giá trị nào mà nếu lộ thì kẻ khác làm được việc không được phép:
+
+- Mật khẩu và chuỗi kết nối cơ sở dữ liệu.
+- Khoá API trả phí hoặc có quyền (khoá thanh toán, khoá dịch vụ AI, khoá đám mây).
+- Token truy cập, khoá riêng SSH, khoá ký JWT.
+- Chứng chỉ riêng tư.
+
+Phân biệt với giá trị **công khai** an toàn để nằm trong mã frontend: cấu hình Firebase web (`apiKey` của Firebase chỉ định danh dự án, bảo vệ bằng quy tắc truy cập), khoá "publishable" của cổng thanh toán, ID khách OAuth.
+
+## Quy tắc vàng cho bí mật
+
+1. **Không bao giờ commit bí mật vào Git.** Lịch sử Git là vĩnh viễn: xoá ở commit sau không xoá khỏi lịch sử, và bot quét GitHub tìm khoá bị lộ **trong vài phút**.
+2. **Không đặt bí mật trong mã frontend.** Mọi thứ gửi tới trình duyệt đều công khai, kể cả biến `NEXT_PUBLIC_*` hay `VITE_*`.
+3. **Mỗi môi trường một bộ bí mật riêng**: phát triển, thử nghiệm, thật.
+4. **Quyền tối thiểu và phạm vi hẹp** cho mỗi khoá: khoá chỉ đọc nếu chỉ cần đọc, giới hạn theo IP hoặc tên miền khi nhà cung cấp cho phép.
+5. **Xoay vòng định kỳ** và thu hồi ngay khi có nghi ngờ.
+6. **Không ghi bí mật vào log, thông báo lỗi, URL, ảnh chụp màn hình**.
+
+## Nơi lưu bí mật đúng cách
+
+| Nơi | Dùng cho |
+| --- | --- |
+| File `.env` cục bộ (đã vào `.gitignore`) | Phát triển trên máy |
+| Biến môi trường của nền tảng triển khai (Vercel, Netlify, Cloud Run) | Ứng dụng chạy thật |
+| **Secrets** của CI (GitHub Actions secrets) | Quy trình CI/CD |
+| Dịch vụ quản lý bí mật (Google Secret Manager, AWS Secrets Manager, HashiCorp Vault) | Hệ thống lớn, cần kiểm toán và xoay vòng tự động |
+
+```text
+# .gitignore
+.env
+.env.*
+!.env.example
+```
+
+Commit `.env.example` chỉ chứa **tên biến với giá trị giả** để đồng đội biết cần cấu hình gì:
+
+```text
+DATABASE_URL=postgres://user:matkhau@localhost:5432/ten_db
+STRIPE_SECRET_KEY=sk_test_xxx
+```
+
+## Khi lỡ làm lộ bí mật
+
+Hành động theo thứ tự này, **trước cả việc dọn Git**:
+
+1. **Thu hồi và xoay khoá ngay** ở nhà cung cấp (đổi mật khẩu, tạo khoá mới, vô hiệu khoá cũ). Đây là việc duy nhất thực sự vô hiệu hoá bí mật đã lộ.
+2. **Kiểm tra log hoạt động** của nhà cung cấp xem khoá có bị dùng bất thường không.
+3. **Cập nhật** khoá mới ở mọi nơi dùng.
+4. Sau đó mới dọn lịch sử Git (`git filter-repo`) và, nếu đã đẩy lên remote, coi như lịch sử đã bị sao chép; việc dọn chỉ để vệ sinh.
+5. Rút kinh nghiệm: bật quét bí mật trong CI.
+
+Công cụ phòng ngừa: **GitHub Secret Scanning và Push Protection**, `gitleaks`, `trufflehog` chạy ở pre-commit hoặc CI để chặn commit chứa bí mật.
+
+## Phụ thuộc: chuỗi cung ứng phần mềm
+
+Khi chạy `npm install`, bạn tin mã của hàng trăm tác giả lạ. Các kiểu rủi ro:
+
+- **Lỗ hổng đã biết** trong thư viện cũ (như Log4Shell của Java), được công bố công khai dưới mã CVE.
+- **Gói độc hại**: kẻ tấn công đăng gói có tên **gần giống** gói phổ biến (typosquatting: `lodahs` thay vì `lodash`), hoặc chiếm tài khoản tác giả rồi đẩy bản chứa mã độc.
+- **Nhầm phụ thuộc nội bộ** (dependency confusion): tên gói nội bộ trùng tên một gói công khai.
+- **Tập lệnh cài đặt** (`postinstall`) chạy mã tuỳ ý trên máy bạn và máy CI.
+- **Gói bị bỏ rơi** không còn được vá lỗi.
+
+## Biện pháp quản lý phụ thuộc
+
+```bash
+npm audit                  # liệt kê lỗ hổng đã biết trong cây phụ thuộc
+npm audit fix              # tự nâng cấp những bản sửa tương thích
+npm outdated               # gói nào đã có bản mới
+npm ci                     # cài đúng theo lock file (dùng trong CI)
+```
+
+Thực hành tốt:
+
+- **Commit lock file** (`package-lock.json`) và dùng `npm ci` trong CI để cài **đúng phiên bản đã kiểm duyệt**.
+- **Bật Dependabot hoặc Renovate** để tự mở pull request nâng cấp và cảnh báo lỗ hổng; review và chạy test trước khi gộp.
+- **Chạy `npm audit` trong CI** (với ngưỡng `--audit-level=high`) để chặn lỗ hổng nghiêm trọng.
+- **Giảm số phụ thuộc**: mỗi gói thêm vào là thêm mặt tấn công. Cần một hàm nhỏ thì viết, đừng kéo cả thư viện.
+- **Kiểm tra gói trước khi thêm**: tên đúng chưa (cẩn thận chính tả), số lượt tải, người duy trì, lần cập nhật gần nhất, kho mã nguồn.
+- **Ghim phiên bản** và cân nhắc `--ignore-scripts` khi cài trong CI nếu không cần script cài đặt.
+- **Bật xác thực hai lớp** cho tài khoản npm, GitHub của chính bạn nếu bạn xuất bản gói.
+- Cân nhắc **SBOM** (danh mục thành phần phần mềm) và công cụ quét như Snyk, Socket, OSV-Scanner với dự án lớn.
+
+## Cấu hình an toàn mặc định
+
+Một số thói quen cuối cùng gom lại bức tranh ứng dụng web an toàn:
+
+- **Header bảo mật**: `Strict-Transport-Security`, `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors`.
+- **Luôn dùng HTTPS** và chuyển hướng HTTP sang HTTPS.
+- **Quy tắc truy cập dữ liệu chặt**, từ chối mặc định (như quy tắc Firestore chỉ cho chủ sở hữu).
+- **Ghi log sự kiện bảo mật** (đăng nhập, đổi quyền, lỗi xác thực) nhưng không ghi bí mật; có cảnh báo cho hành vi bất thường.
+- **Báo lỗi chung chung** cho người dùng, chi tiết chỉ nằm trong log nội bộ.
+- **Cập nhật hệ điều hành, runtime, image** thường xuyên.
+
+## Tư duy tổng kết: OWASP Top 10
+
+OWASP (Open Worldwide Application Security Project) công bố danh sách 10 rủi ro hàng đầu của ứng dụng web. Các hạng mục chính và bài tương ứng trong môn này:
+
+| Rủi ro | Ý nghĩa ngắn | Bài liên quan |
+| --- | --- | --- |
+| Kiểm soát truy cập bị hỏng | Thiếu kiểm tra quyền, IDOR | OAuth và JWT |
+| Lỗi mật mã | Lưu và truyền dữ liệu không mã hoá đúng | Băm và mã hoá |
+| Injection | Dữ liệu bị hiểu thành mã (SQL, XSS) | SQL injection, XSS và CSRF |
+| Thiết kế không an toàn | Thiếu mô hình mối đe doạ | Bài này |
+| Cấu hình sai | Mặc định yếu, lộ lỗi chi tiết, dịch vụ mở | Bài này |
+| Thành phần lỗi thời | Thư viện có lỗ hổng | Bài này |
+| Lỗi xác thực | Mật khẩu yếu, phiên không an toàn | Mật khẩu và phiên |
+| Lỗi toàn vẹn phần mềm và dữ liệu | Chuỗi cung ứng, cập nhật không ký | Bài này |
+| Thiếu ghi log và giám sát | Không phát hiện được tấn công | Bài này |
+
+Cách nghĩ nên mang theo: **mô hình hoá mối đe doạ** (ai muốn tấn công, vào đâu, được gì), **phòng thủ nhiều lớp** (một lớp thủng thì lớp khác đỡ), **đặc quyền tối thiểu**, **không tin đầu vào**, **mặc định an toàn**, và **đơn giản** (hệ thống càng phức tạp càng nhiều chỗ sai).
+
+## Lỗi thường gặp
+
+- **Commit `.env` hoặc khoá vào Git** rồi chỉ xoá file.
+- **Đặt khoá bí mật trong biến frontend**.
+- **Chỉ dọn lịch sử Git** mà không xoay khoá bị lộ.
+- **Không có lock file** hoặc dùng `npm install` trong CI.
+- **Cài gói không kiểm tra** tên, người duy trì.
+- **Bỏ qua cảnh báo Dependabot** hàng tháng.
+
+## Tóm tắt
+
+- Bí mật không vào Git, không vào frontend, mỗi môi trường một bộ, quyền tối thiểu, xoay vòng định kỳ.
+- Lộ bí mật thì thu hồi và xoay khoá trước tiên, rồi mới dọn lịch sử; dùng quét bí mật để phòng ngừa.
+- Phụ thuộc là mặt tấn công: lock file, `npm ci`, `npm audit`, Dependabot, ít gói và kiểm tra gói trước khi thêm.
+- Dùng header bảo mật, HTTPS, quy tắc truy cập chặt, log sự kiện bảo mật; đối chiếu với OWASP Top 10.
+- Tư duy: phòng thủ nhiều lớp, đặc quyền tối thiểu, không tin đầu vào, mặc định an toàn.

@@ -1,0 +1,120 @@
+Ở môn API bạn đã biết token và JWT là gì. Bài này đi sâu vào phía **bảo mật**: JWT hỏng như thế nào khi kiểm tra sai, OAuth 2.0 và OpenID Connect thực sự bảo vệ điều gì, và checklist để không tự tạo ra lỗ hổng khi tích hợp đăng nhập.
+
+## OAuth 2.0 và OpenID Connect
+
+Hai chuẩn hay bị lẫn:
+
+- **OAuth 2.0** là chuẩn **uỷ quyền**: cho ứng dụng A quyền truy cập giới hạn vào dữ liệu của bạn ở dịch vụ B mà không đưa mật khẩu. Kết quả là một **access token**.
+- **OpenID Connect (OIDC)** là lớp **xác thực** xây trên OAuth 2.0: cho ứng dụng biết **bạn là ai**. Kết quả thêm một **ID token** (một JWT) chứa danh tính.
+
+"Đăng nhập với Google" thực chất là OIDC.
+
+Các vai trò: **người dùng** (resource owner), **ứng dụng** (client), **máy chủ uỷ quyền** (Google, Auth0...), **máy chủ tài nguyên** (API).
+
+## Luồng Authorization Code với PKCE
+
+Đây là luồng chuẩn cho ứng dụng web và ứng dụng chạy trên trình duyệt hoặc điện thoại:
+
+```text
+1. App tạo code_verifier (chuỗi ngẫu nhiên) và code_challenge = băm(code_verifier), tạo state ngẫu nhiên
+2. App chuyển người dùng tới trang đăng nhập của nhà cung cấp, kèm challenge, state, scope
+3. Người dùng đăng nhập và đồng ý cấp quyền
+4. Nhà cung cấp chuyển về app: redirect_uri?code=XYZ&state=...
+5. App kiểm tra state khớp, gửi code cùng code_verifier để đổi lấy token
+6. Nhà cung cấp kiểm tra băm(code_verifier) khớp challenge, trả token
+```
+
+Vì sao từng phần quan trọng:
+
+- **`state`**: giá trị ngẫu nhiên app tạo rồi kiểm tra khi quay về; chống **CSRF** trên luồng đăng nhập (kẻ tấn công không ép bạn đăng nhập vào tài khoản của hắn).
+- **PKCE** (`code_verifier` và `code_challenge`): nếu kẻ tấn công chặn được `code`, hắn không có `code_verifier` nên không đổi được token. Bắt buộc với app công khai (SPA, mobile), nên dùng cho mọi loại.
+- **`redirect_uri` đăng ký sẵn và so khớp chính xác**: nếu cho phép địa chỉ tuỳ ý, kẻ tấn công lái `code` về trang của hắn.
+- **`scope` tối thiểu**: chỉ xin quyền thật sự cần (đặc quyền tối thiểu).
+
+Luồng **Implicit** (trả token thẳng trên URL) đã bị loại bỏ vì token lộ trong lịch sử và Referer. Đừng dùng.
+
+## Cấu trúc và kiểm tra JWT
+
+Nhắc lại: JWT là `header.payload.chữ ký`. Server **luôn phải kiểm tra** trước khi tin:
+
+```js
+import { jwtVerify } from "jose";
+
+const khoa = new TextEncoder().encode(process.env.JWT_SECRET);
+
+export async function kiemTraToken(token) {
+  const { payload } = await jwtVerify(token, khoa, {
+    algorithms: ["HS256"],                 // chỉ chấp nhận thuật toán mong đợi
+    issuer: "https://api.example.com",     // ai cấp
+    audience: "ung-dung-hoc-tap",          // dành cho ai
+  });
+  return payload;                          // đã kiểm tra chữ ký và hạn (exp)
+}
+```
+
+Danh sách cần kiểm tra:
+
+| Trường | Ý nghĩa | Vì sao |
+| --- | --- | --- |
+| Chữ ký | Nội dung không bị sửa | Nếu thiếu, ai cũng giả mạo token |
+| `exp` | Hết hạn | Token cũ không dùng mãi được |
+| `iss` | Bên cấp phát | Tránh nhận token từ nguồn khác |
+| `aud` | Đối tượng nhận | Token cấp cho dịch vụ A không dùng được ở dịch vụ B |
+| `nbf` | Chưa có hiệu lực trước thời điểm | Tuỳ trường hợp |
+
+## Các lỗi JWT kinh điển
+
+- **Thuật toán `none`**: một số thư viện cũ chấp nhận token ghi `"alg": "none"` (không chữ ký) nên kẻ tấn công tự tạo token tuỳ ý. Luôn chỉ định rõ **danh sách thuật toán cho phép**.
+- **Nhầm thuật toán** (RS256 sang HS256): kẻ tấn công lấy khoá **công khai** dùng làm khoá bí mật HS256 để ký token giả. Cũng khắc phục bằng danh sách thuật toán cố định.
+- **Khoá bí mật yếu** (như `secret`, `123456`): bị dò ra rồi ký token tuỳ ý. Dùng khoá ngẫu nhiên đủ dài (ít nhất 256 bit).
+- **Chỉ giải mã mà không kiểm tra chữ ký** (`jwt.decode` thay vì `jwt.verify`).
+- **Tin dữ liệu trong payload ở frontend để quyết định quyền** thật.
+- **Token không hết hạn** hoặc hết hạn quá lâu, và **không có cách thu hồi**.
+- **Bí mật trong payload**: ai cũng đọc được.
+
+Muốn thu hồi token trước hạn cần cơ chế bổ sung: danh sách thu hồi, token ngắn hạn kèm refresh token xoay vòng, hoặc dùng phiên phía server. Đó là đánh đổi so với sự tiện lợi "không cần lưu trạng thái".
+
+## Dùng nhà cung cấp danh tính
+
+Tự xây hệ thống đăng nhập (mật khẩu, MFA, đặt lại, OAuth, phát hiện bất thường) rất dễ sai. Giải pháp thực tế: dùng dịch vụ **Identity Provider** (Firebase Authentication, Auth0, Clerk, Cognito, Keycloak tự lưu trữ). Bạn vẫn phải làm đúng phần của mình:
+
+- **Kiểm tra ID token hoặc session ở phía server** mỗi khi xử lý yêu cầu nhạy cảm, không tin ID người dùng do client gửi.
+- **Ánh xạ danh tính sang quyền** của bạn (vai trò, nhóm).
+- Đặt **quy tắc truy cập dữ liệu** gắn với danh tính đã xác thực. Ví dụ quy tắc Firestore của ứng dụng này: chỉ `request.auth.uid == uid` mới được đọc và ghi dữ liệu dưới `users/{uid}`. Kiểm soát nằm ở phía dịch vụ dữ liệu, không phải ở giao diện.
+
+## Phân quyền
+
+Xác thực xong còn phải kiểm tra **từng thao tác**:
+
+- **Kiểm tra quyền ở server cho mỗi yêu cầu**, không dựa vào việc nút bị ẩn.
+- **Kiểm tra quyền sở hữu đối tượng**: người dùng A gọi `GET /don-hang/123` thì đơn 123 có phải của A không? Thiếu bước này là lỗi **IDOR** (tham chiếu đối tượng trực tiếp không an toàn), nằm trong nhóm lỗi hàng đầu của OWASP.
+- **Từ chối mặc định** (deny by default): ai chưa được cấp quyền rõ ràng thì không được làm.
+- Mô hình thường gặp: **RBAC** (theo vai trò: quản trị, biên tập, học viên) và **ABAC** (theo thuộc tính: chỉ sửa bài của chính mình khi bài chưa xuất bản).
+
+```js
+app.get("/don-hang/:id", dangNhapBatBuoc, async (req, res) => {
+  const don = await db.donHang.tim(req.params.id);
+  if (!don) return res.status(404).end();
+  if (don.nguoiDungId !== req.nguoiDung.id && req.nguoiDung.vaiTro !== "quantri") {
+    return res.status(404).end();     // 404 thay vì 403 để không lộ sự tồn tại của đơn
+  }
+  res.json(don);
+});
+```
+
+## Lỗi thường gặp
+
+- **Thiếu `state` hoặc PKCE** trong luồng OAuth.
+- **`redirect_uri` quá rộng** (cho phép đuôi tuỳ ý).
+- **Chấp nhận JWT không kiểm tra `alg`, `aud`, `iss`**.
+- **Chỉ ẩn nút** mà không kiểm tra quyền ở server.
+- **IDOR**: quên kiểm tra đối tượng có thuộc người đang gọi không.
+- **Tự viết xác thực** thay vì dùng dịch vụ có sẵn.
+
+## Tóm tắt
+
+- OAuth 2.0 là uỷ quyền; OpenID Connect thêm xác thực danh tính (ID token).
+- Dùng Authorization Code với PKCE, `state` ngẫu nhiên, `redirect_uri` đăng ký chính xác, scope tối thiểu.
+- Server phải kiểm tra chữ ký, `exp`, `iss`, `aud` và chỉ định rõ thuật toán cho phép.
+- Phân quyền kiểm tra ở server cho từng thao tác và từng đối tượng, từ chối mặc định; coi chừng IDOR.
+- Ưu tiên dịch vụ danh tính có sẵn thay vì tự viết.

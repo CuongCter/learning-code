@@ -1,0 +1,129 @@
+**Injection** (tiêm mã) là họ lỗi lâu đời và nguy hiểm nhất của ứng dụng web: ứng dụng nhận dữ liệu từ người dùng rồi **ghép thẳng vào một câu lệnh** của hệ thống khác (SQL, shell, truy vấn NoSQL), khiến dữ liệu bị hiểu thành **lệnh**. SQL injection là ví dụ kinh điển, và cách phòng tránh áp dụng cho cả họ.
+
+## Lỗi hoạt động thế nào
+
+Giả sử một trang đăng nhập ghép chuỗi:
+
+```js
+// NGUY HIỂM: đừng làm thế này
+const sql =
+  "SELECT * FROM nguoi_dung WHERE email = '" + email + "' AND mat_khau_bam = '" + bam + "'";
+const nguoi = await db.query(sql);
+```
+
+Người dùng bình thường nhập `lan@example.com`, câu lệnh đúng như mong muốn. Nhưng kẻ tấn công nhập vào ô email:
+
+```text
+' OR '1'='1' --
+```
+
+Câu lệnh thực tế trở thành:
+
+```sql
+SELECT * FROM nguoi_dung WHERE email = '' OR '1'='1' --' AND mat_khau_bam = '...'
+```
+
+`'1'='1'` luôn đúng và `--` biến phần còn lại thành chú thích, nên điều kiện mật khẩu biến mất: kẻ tấn công đăng nhập được mà không cần mật khẩu. Biến thể nguy hiểm hơn cho phép:
+
+- **Đọc dữ liệu tuỳ ý** (`UNION SELECT` lấy bảng người dùng, mật khẩu băm, thẻ).
+- **Sửa hoặc xoá dữ liệu** (`'; DROP TABLE nguoi_dung; --`, nếu cơ sở dữ liệu cho phép nhiều câu lệnh).
+- **Chạy lệnh trên máy chủ** trong một số cấu hình.
+- **Blind injection**: không thấy kết quả trực tiếp nhưng suy ra dữ liệu từng bit qua phản hồi nhanh hay chậm, đúng hay sai.
+
+Nguyên nhân gốc: **không phân biệt được "mã" và "dữ liệu"** khi ghép chuỗi.
+
+## Cách phòng thủ chính: truy vấn tham số hoá
+
+Gửi **câu lệnh** và **giá trị** riêng cho cơ sở dữ liệu. Giá trị **không bao giờ** được phân tích như mã SQL, dù chứa gì:
+
+```js
+// An toàn: dùng placeholder
+const nguoi = await db.query(
+  "SELECT * FROM nguoi_dung WHERE email = $1 AND mat_khau_bam = $2",
+  [email, bam],
+);
+```
+
+Với đầu vào `' OR '1'='1' --`, cơ sở dữ liệu tìm người dùng có email **đúng bằng chuỗi lạ đó**: không có ai, và không có gì xảy ra. Mỗi thư viện có cú pháp riêng (`$1` ở PostgreSQL, `?` ở MySQL và SQLite, `:ten` ở một số nơi) nhưng nguyên lý giống nhau.
+
+Quy tắc không có ngoại lệ: **không bao giờ nối, nội suy hay định dạng chuỗi giá trị từ người dùng vào SQL**; kể cả template literal:
+
+```js
+// CŨNG NGUY HIỂM
+await db.query(`SELECT * FROM nguoi_dung WHERE id = ${req.params.id}`);
+```
+
+## Những chỗ placeholder không thay được
+
+Tên bảng, tên cột, hướng sắp xếp (`ASC`, `DESC`) không thay bằng tham số được. Khi cần động, dùng **danh sách trắng**:
+
+```js
+const CAC_COT_SAP_XEP = new Set(["ten", "tao_luc", "so_bai"]);
+
+function sapXepAnToan(cot, huong) {
+  if (!CAC_COT_SAP_XEP.has(cot)) cot = "tao_luc";
+  const h = huong === "asc" ? "ASC" : "DESC";
+  return "ORDER BY " + cot + " " + h;     // chỉ ghép những giá trị đã kiểm tra
+}
+```
+
+## Các lớp bảo vệ bổ sung
+
+Tham số hoá là hàng rào chính; các lớp sau giảm thiệt hại nếu có lỗ hổng sót lại:
+
+- **ORM và query builder** (Prisma, Drizzle, Sequelize, SQLAlchemy) mặc định tham số hoá, nhưng hầu hết có "lối thoát" chạy SQL thô (`$queryRawUnsafe`, `sequelize.query`) có thể sai như cũ.
+- **Đặc quyền tối thiểu cho tài khoản cơ sở dữ liệu**: tài khoản của ứng dụng chỉ có `SELECT, INSERT, UPDATE, DELETE` trên những bảng cần; không có quyền `DROP`, không phải chủ sở hữu, không dùng tài khoản quản trị.
+- **Kiểm tra và ép kiểu đầu vào**: id phải là số nguyên, email đúng dạng, độ dài giới hạn. Đây là hàng rào thứ hai, không thay cho tham số hoá.
+- **Không trả lỗi cơ sở dữ liệu chi tiết** cho người dùng; chúng giúp kẻ tấn công hiểu cấu trúc bảng.
+- **Tường lửa ứng dụng web (WAF)** và giám sát phát hiện mẫu tấn công; chỉ là lớp hỗ trợ, không thay cho code đúng.
+
+## Injection ở những nơi khác
+
+Cùng nguyên lý, khác hệ thống đích:
+
+| Loại | Ví dụ lỗi | Phòng thủ |
+| --- | --- | --- |
+| **NoSQL injection** | Truyền đối tượng `{ "$ne": null }` thay cho chuỗi mật khẩu vào truy vấn MongoDB | Kiểm tra kiểu đầu vào là chuỗi, dùng thư viện kiểm tra schema |
+| **Lệnh hệ điều hành** | `exec("convert " + tenFile + " out.png")` với `tenFile = "a.png; rm -rf /"` | Dùng API không qua shell (`execFile`, truyền mảng đối số), không dựng chuỗi lệnh |
+| **LDAP, XPath, GraphQL** | Ghép chuỗi vào truy vấn tương ứng | Tham số hoá, escape đúng ngữ cảnh |
+| **Template injection** | Cho người dùng tự viết mẫu được máy chủ dựng | Không render mẫu do người dùng cung cấp |
+| **Đường dẫn file** (path traversal) | `../../etc/passwd` trong tên file tải xuống | Chuẩn hoá đường dẫn, kiểm tra nằm trong thư mục cho phép |
+
+```js
+import { execFile } from "node:child_process";
+import path from "node:path";
+
+// Lệnh: truyền mảng đối số, không có shell nên không bị tiêm
+execFile("convert", [tenFileDaKiemTra, "out.png"]);
+
+// Đường dẫn: chặn thoát khỏi thư mục gốc
+function duongDanAnToan(thuMucGoc, tenFile) {
+  const day = path.resolve(thuMucGoc, tenFile);
+  if (!day.startsWith(path.resolve(thuMucGoc) + path.sep)) throw new Error("Đường dẫn không hợp lệ");
+  return day;
+}
+```
+
+## Cách kiểm tra ứng dụng của bạn
+
+- Đọc code tìm chỗ **ghép chuỗi vào truy vấn**: `+`, template literal, `format`, `f"..."` bên trong `query`, `exec`, `raw`.
+- Thử nhập `'` vào ô tìm kiếm; lỗi cơ sở dữ liệu hiện ra là dấu hiệu đáng ngờ.
+- Dùng công cụ phân tích mã tĩnh (CodeQL, Semgrep, ESLint rules bảo mật) trong CI, và quét phụ thuộc.
+- Học thực hành trên môi trường hợp pháp như DVWA, OWASP Juice Shop, PortSwigger Web Security Academy. **Chỉ thử trên hệ thống của chính bạn hoặc môi trường học tập được phép**: dò lỗ hổng trên trang người khác là vi phạm pháp luật.
+
+## Lỗi thường gặp
+
+- **Ghép chuỗi SQL** bằng `+` hoặc template literal.
+- **Tin ORM tuyệt đối** nhưng vẫn dùng truy vấn thô không tham số.
+- **Chạy ứng dụng bằng tài khoản cơ sở dữ liệu quản trị**.
+- **Chỉ "lọc ký tự nguy hiểm"** (như xoá dấu nháy) thay vì tham số hoá; luôn có cách lách.
+- **Hiện lỗi cơ sở dữ liệu cho người dùng**.
+- **Bỏ qua injection ngoài SQL**: lệnh shell, đường dẫn, NoSQL.
+
+## Tóm tắt
+
+- Injection xảy ra khi dữ liệu người dùng bị ghép vào câu lệnh và được hiểu thành mã.
+- Phòng thủ chính: truy vấn tham số hoá, tuyệt đối không nối chuỗi; dùng danh sách trắng cho tên cột và hướng sắp xếp.
+- Thêm lớp bảo vệ: đặc quyền tối thiểu, kiểm tra đầu vào, ẩn lỗi chi tiết, quét tự động.
+- Cùng nguyên lý với lệnh hệ điều hành, NoSQL, đường dẫn file: tách "mã" khỏi "dữ liệu".
+- Chỉ thực hành tấn công trên môi trường của mình hoặc môi trường học tập được phép.

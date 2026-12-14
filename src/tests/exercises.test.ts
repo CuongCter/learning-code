@@ -8,6 +8,7 @@ import { reactSolutions } from "./solutions/react.ts";
 import { mangHttpSolutions } from "./solutions/mang-http.ts";
 import { apiRestSolutions } from "./solutions/api-rest.ts";
 import { kiemThuSolutions } from "./solutions/kiem-thu.ts";
+import { baoMatSolutions } from "./solutions/bao-mat.ts";
 
 /** Lời giải mẫu theo môn: dùng để đảm bảo test của bài tập đúng và có thể đạt được. */
 const SOLUTIONS: Record<string, Record<string, string>> = {
@@ -28,6 +29,7 @@ const SOLUTIONS: Record<string, Record<string, string>> = {
   "mang-http": mangHttpSolutions,
   "api-rest": apiRestSolutions,
   "kiem-thu": kiemThuSolutions,
+  "bao-mat": baoMatSolutions,
 };
 
 const js = (ts: string) => transform(ts, { transforms: ["typescript"] }).code;

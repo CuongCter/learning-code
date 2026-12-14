@@ -128,21 +128,6 @@ export const foundationOutlines = [
     ],
   }),
   outline({
-    id: "bao-mat",
-    title: "Bảo mật ứng dụng",
-    description: "Những lỗi phổ biến nhất (OWASP Top 10) và cách tránh khi viết code.",
-    icon: "BM",
-    color: "#991b1b",
-    kind: "foundation",
-    level: 2,
-    usedFor: ["Bảo mật", "Backend", "Frontend"],
-    prerequisites: ["mang-http"],
-    stages: [
-      ["Mã hoá và danh tính", "Băm và mã hoá", "Mật khẩu và phiên đăng nhập", "OAuth và JWT"],
-      ["Lỗi thường gặp", "SQL injection", "XSS và CSRF", "Quản lý bí mật và phụ thuộc"],
-    ],
-  }),
-  outline({
     id: "thiet-ke-he-thong",
     title: "Thiết kế hệ thống",
     description: "Chia hệ thống thành các phần, chọn cách lưu và mở rộng khi người dùng tăng.",

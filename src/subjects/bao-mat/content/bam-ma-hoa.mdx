@@ -1,0 +1,123 @@
+Bảo mật bắt đầu từ ba tư tưởng: **giữ bí mật** (chỉ người được phép đọc), **giữ toàn vẹn** (không ai sửa lén), và **sẵn sàng** (dùng được khi cần). Công cụ nền của hai điều đầu là **băm** và **mã hoá**, hai khái niệm hay bị nhầm. Bài này giúp bạn phân biệt và biết dùng cái nào cho việc nào.
+
+## Băm, mã hoá và mã hoá base64 khác nhau
+
+| | Băm (hash) | Mã hoá (encryption) | Mã hoá base64 |
+| --- | --- | --- | --- |
+| Hướng | **Một chiều**: không đảo ngược được | **Hai chiều**: có khoá thì giải mã được | Hai chiều, không có khoá |
+| Mục đích | Kiểm tra toàn vẹn, lưu mật khẩu | Giữ bí mật dữ liệu | Biểu diễn dữ liệu nhị phân bằng chữ |
+| Cần khoá | Không (có thể thêm muối) | Có | Không |
+| Bảo mật | Có | Có | **Không phải bảo mật** |
+
+Cực kỳ quan trọng: **base64 không phải mã hoá**. Ai cũng giải được trong một giây; đừng dùng nó để "giấu" mật khẩu hay token.
+
+```js
+btoa("mat-khau-bi-mat");     // "bWF0LWtoYXUtYmktbWF0"
+atob("bWF0LWtoYXUtYmktbWF0"); // "mat-khau-bi-mat": không cần khoá nào
+```
+
+## Băm
+
+Hàm băm biến dữ liệu bất kỳ thành một chuỗi có độ dài cố định, gọi là **giá trị băm** (digest). Tính chất cần có:
+
+- **Xác định**: cùng đầu vào luôn cho cùng đầu ra.
+- **Một chiều**: từ giá trị băm không suy ngược ra đầu vào.
+- **Hiệu ứng thác đổ**: đổi một ký tự đầu vào làm đầu ra thay đổi hoàn toàn.
+- **Chống va chạm**: gần như không thể tìm hai đầu vào khác nhau cho cùng giá trị băm.
+
+```js
+async function sha256(chuoi) {
+  const bytes = new TextEncoder().encode(chuoi);
+  const bam = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(bam)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+console.log(await sha256("xin chao"));
+console.log(await sha256("xin chaO"));   // đổi một ký tự: kết quả hoàn toàn khác
+```
+
+Các thuật toán: **SHA-256** và **SHA-3** dùng tốt cho kiểm tra toàn vẹn. **MD5** và **SHA-1** đã bị phá (tìm được va chạm), không dùng cho mục đích bảo mật.
+
+Ứng dụng của băm:
+
+- **Kiểm tra toàn vẹn file**: trang tải về công bố SHA-256; bạn băm file đã tải và so khớp để biết không bị sửa.
+- **Chữ ký số, định danh nội dung** (Git dùng băm để đặt mã commit).
+- **Tên file có băm** để cache vĩnh viễn (`app.3f9a1c.js`).
+- **Lưu mật khẩu**, nhưng cần loại băm đặc biệt (xem bài sau).
+
+## Mã hoá đối xứng
+
+Một khoá chung để mã hoá và giải mã. Nhanh, hợp cho dữ liệu lớn. Chuẩn hiện nay là **AES** (chế độ GCM, vừa mã hoá vừa đảm bảo toàn vẹn).
+
+```js
+async function maHoaAES(vanBan, khoa) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));      // số dùng một lần, mỗi lần khác
+  const duLieu = new TextEncoder().encode(vanBan);
+  const maHoa = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, khoa, duLieu);
+  return { iv, maHoa };
+}
+
+const khoa = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+const goi = await maHoaAES("thông tin riêng tư", khoa);
+const giai = await crypto.subtle.decrypt({ name: "AES-GCM", iv: goi.iv }, khoa, goi.maHoa);
+console.log(new TextDecoder().decode(giai));   // "thông tin riêng tư"
+```
+
+Vấn đề: bên gửi và bên nhận phải có **cùng khoá**, và chuyển khoá an toàn là bài toán khó.
+
+## Mã hoá bất đối xứng
+
+Mỗi bên có cặp **khoá công khai** và **khoá riêng**. Hai cách dùng:
+
+- **Mã hoá**: ai cũng mã hoá bằng khoá công khai của bạn, chỉ khoá riêng của bạn giải được.
+- **Chữ ký số**: bạn ký bằng khoá riêng, ai có khoá công khai cũng xác minh được nội dung do bạn tạo và không bị sửa.
+
+Chậm hơn đối xứng nhiều lần, nên thực tế dùng **kết hợp** (như TLS): bất đối xứng để trao đổi khoá, đối xứng để mã hoá dữ liệu. Thuật toán: RSA, và đường cong elliptic (ECDSA, Ed25519, ECDH).
+
+## Ba nguyên tắc vàng khi dùng mật mã
+
+1. **Đừng tự phát minh thuật toán mật mã.** Hàng nghìn nhà nghiên cứu đã kiểm tra các thuật toán chuẩn; của bạn thì chưa.
+2. **Dùng thư viện đã được kiểm chứng** (Web Crypto API, libsodium, thư viện chuẩn của ngôn ngữ), với cấu hình mặc định an toàn.
+3. **Chọn đúng công cụ cho đúng việc**: mật khẩu cần băm có muối và chậm, không cần mã hoá; dữ liệu cần đọc lại cần mã hoá, không phải băm.
+
+## Số ngẫu nhiên an toàn
+
+Token, mã đặt lại mật khẩu, khoá phiên đều phải **không đoán được**. `Math.random()` **không** an toàn cho việc này vì có thể dự đoán.
+
+```js
+// Sai: dự đoán được
+const tokenSai = Math.random().toString(36).slice(2);
+
+// Đúng: ngẫu nhiên mật mã học
+const bytes = crypto.getRandomValues(new Uint8Array(32));
+const token = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+// Hoặc UUID ngẫu nhiên
+const id = crypto.randomUUID();
+```
+
+## Dữ liệu đang truyền, đang lưu và đang dùng
+
+Dữ liệu cần được bảo vệ ở ba trạng thái:
+
+- **Đang truyền** (in transit): HTTPS và TLS.
+- **Đang lưu** (at rest): mã hoá ổ đĩa và cơ sở dữ liệu; mã hoá thêm từng trường nhạy cảm (số thẻ, giấy tờ).
+- **Đang dùng** (in use): hạn chế quyền truy cập, không ghi vào log, giữ trong bộ nhớ càng ngắn càng tốt.
+
+Nguyên tắc **tối thiểu hoá dữ liệu**: không thu thập hay lưu thứ bạn không cần. Dữ liệu không có thì không thể bị lộ.
+
+## Lỗi thường gặp
+
+- **Tưởng base64 là mã hoá**.
+- **Dùng MD5 hoặc SHA-1** cho mục đích bảo mật.
+- **Dùng `Math.random()`** để tạo token.
+- **Lưu khoá mã hoá cạnh dữ liệu đã mã hoá** hoặc trong mã nguồn.
+- **Dùng lại `iv`** (số dùng một lần) với cùng khoá, phá vỡ AES-GCM.
+- **Tự viết thuật toán mật mã**.
+
+## Tóm tắt
+
+- Băm là một chiều (toàn vẹn, mật khẩu); mã hoá là hai chiều có khoá (bí mật); base64 không có bảo mật.
+- Đối xứng nhanh nhưng phải chia sẻ khoá; bất đối xứng dùng cặp khoá cho trao đổi khoá và chữ ký số; thực tế kết hợp cả hai.
+- Dùng thư viện chuẩn, thuật toán hiện hành (SHA-256, AES-GCM), số ngẫu nhiên mật mã học.
+- Bảo vệ dữ liệu khi truyền, khi lưu, khi dùng; thu thập càng ít càng tốt.

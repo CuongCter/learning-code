@@ -1,0 +1,115 @@
+Mật khẩu là cánh cửa phổ biến nhất vào hệ thống, và cũng là điểm yếu lớn nhất: người dùng đặt mật khẩu dễ đoán, dùng lại ở nhiều nơi, và các cơ sở dữ liệu bị lộ hằng ngày. Bài này dạy cách lưu mật khẩu đúng, thiết kế phiên đăng nhập an toàn và các lớp bảo vệ bổ sung.
+
+## Không bao giờ lưu mật khẩu nguyên văn
+
+Nếu cơ sở dữ liệu bị lộ (lỗ hổng, nhân viên xấu, sao lưu rơi ra ngoài), kẻ tấn công thấy mọi mật khẩu. Vì nhiều người dùng chung một mật khẩu cho nhiều dịch vụ, một vụ lộ kéo theo hàng loạt tài khoản khác bị chiếm.
+
+**Không** lưu: mật khẩu nguyên văn, mật khẩu mã hoá có thể giải ngược, hay băm nhanh như `SHA-256(matKhau)`.
+
+Cách đúng: lưu **giá trị băm chậm, có muối** của mật khẩu.
+
+## Vì sao băm thường không đủ
+
+Băm nhanh như SHA-256 chạy hàng tỷ lần mỗi giây trên card đồ hoạ, nên kẻ tấn công thử **hàng tỷ mật khẩu** mỗi giây trên danh sách băm đánh cắp. Họ còn có **bảng băm dựng sẵn** (rainbow table) của hàng tỷ mật khẩu phổ biến: tra cứu là ra.
+
+Hai biện pháp chống:
+
+- **Muối (salt)**: một chuỗi ngẫu nhiên **riêng cho từng người dùng**, trộn vào mật khẩu trước khi băm. Hai người cùng mật khẩu `abc12345` cho hai giá trị băm khác nhau, và bảng dựng sẵn vô dụng. Muối không cần giữ bí mật, lưu cạnh giá trị băm.
+- **Băm chậm cố ý**: thuật toán thiết kế để tốn thời gian và bộ nhớ (khoảng 100 ms mỗi lần), làm việc thử hàng tỷ mật khẩu trở nên bất khả thi.
+
+## Thuật toán dành cho mật khẩu
+
+Các lựa chọn được khuyến nghị:
+
+| Thuật toán | Ghi chú |
+| --- | --- |
+| **Argon2id** | Lựa chọn hiện đại ưu tiên; tốn cả thời gian lẫn bộ nhớ |
+| **scrypt** | Tốn bộ nhớ, thư viện chuẩn của Node có sẵn |
+| **bcrypt** | Lâu đời, được hỗ trợ rộng; giới hạn độ dài 72 byte |
+| **PBKDF2** | Chuẩn FIPS, cần số vòng lặp rất lớn |
+
+Ví dụ với `scrypt` trong Node.js (không cần cài thêm):
+
+```js
+import { scrypt, randomBytes, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+
+const scryptAsync = promisify(scrypt);
+
+export async function bamMatKhau(matKhau) {
+  const muoi = randomBytes(16);
+  const bam = await scryptAsync(matKhau, muoi, 64);
+  return muoi.toString("hex") + ":" + bam.toString("hex");   // lưu cả muối cùng giá trị băm
+}
+
+export async function kiemTraMatKhau(matKhau, daLuu) {
+  const [muoiHex, bamHex] = daLuu.split(":");
+  const bam = await scryptAsync(matKhau, Buffer.from(muoiHex, "hex"), 64);
+  return timingSafeEqual(bam, Buffer.from(bamHex, "hex"));   // so sánh thời gian không đổi
+}
+```
+
+Hai chi tiết đáng chú ý: muối sinh bằng `randomBytes` (ngẫu nhiên mật mã học), và so sánh bằng `timingSafeEqual` để kẻ tấn công không suy ra thông tin từ độ lâu của phép so sánh. Trong thực tế, hãy dùng thư viện chuyên dụng (argon2, bcrypt) hoặc dịch vụ xác thực có sẵn (Firebase Authentication) để khỏi tự quản lý.
+
+## Chính sách mật khẩu hiện đại
+
+Khuyến nghị của NIST và các tổ chức bảo mật khác với bản cũ:
+
+- **Độ dài hơn độ phức tạp**: tối thiểu 8, tốt hơn 12 ký tự; cho phép cụm từ dài. Không bắt buộc "một chữ hoa, một số, một ký hiệu" vì người dùng chỉ đoán theo mẫu (`Matkhau1!`).
+- **Chặn mật khẩu đã lộ và quá phổ biến** (so với danh sách như Have I Been Pwned).
+- **Không bắt đổi định kỳ**; chỉ đổi khi có dấu hiệu bị lộ.
+- **Cho phép dán** vào ô mật khẩu để trình quản lý mật khẩu hoạt động.
+- Khuyến khích dùng **trình quản lý mật khẩu**.
+
+## Xác thực nhiều lớp (MFA)
+
+Mật khẩu có thể bị lộ, nên bổ sung yếu tố thứ hai:
+
+- **Thứ bạn biết**: mật khẩu, mã PIN.
+- **Thứ bạn có**: điện thoại, khoá bảo mật phần cứng.
+- **Thứ bạn là**: vân tay, khuôn mặt.
+
+Xếp theo mức an toàn: SMS (yếu nhất, bị chiếm SIM) < mã dùng một lần từ ứng dụng (TOTP) < **khoá bảo mật và passkey** (chống lừa đảo vì gắn với tên miền thật). **Passkey** (WebAuthn) cho phép đăng nhập không mật khẩu bằng vân tay hay khuôn mặt, và dần trở thành chuẩn.
+
+## Phiên đăng nhập
+
+Sau khi xác thực, server cần nhớ bạn đã đăng nhập. Hai mô hình đã bàn ở bài API: phiên phía server với mã ngẫu nhiên trong cookie, hoặc token có chữ ký. Những yêu cầu an toàn chung:
+
+- **Mã phiên ngẫu nhiên mật mã học**, đủ dài (ít nhất 128 bit).
+- Cookie phiên có `HttpOnly`, `Secure`, `SameSite=Lax` hoặc `Strict`.
+- **Tạo mã phiên mới sau khi đăng nhập** (chống session fixation: kẻ tấn công cài sẵn mã phiên cho nạn nhân rồi chờ họ đăng nhập).
+- **Hết hạn**: tuyệt đối (ví dụ 30 ngày) và theo không hoạt động (ví dụ 30 phút cho ứng dụng nhạy cảm).
+- **Đăng xuất thực sự huỷ phiên ở server**, không chỉ xoá cookie.
+- Cho người dùng **xem và thu hồi** các phiên đang mở trên thiết bị khác, và huỷ tất cả phiên khi đổi mật khẩu.
+
+## Chống dò mật khẩu
+
+- **Giới hạn số lần thử** theo tài khoản và theo địa chỉ IP (rate limit), tăng dần thời gian chờ, hoặc tạm khoá.
+- **Thông báo lỗi chung chung**: "Email hoặc mật khẩu không đúng", không tiết lộ email nào có tồn tại. Tương tự, trang quên mật khẩu luôn trả lời "nếu email tồn tại, chúng tôi đã gửi hướng dẫn".
+- **Ghi log và cảnh báo** đăng nhập bất thường (quốc gia lạ, quá nhiều lần thất bại).
+
+## Đặt lại mật khẩu an toàn
+
+Luồng này thường là điểm yếu nhất:
+
+1. Tạo **token ngẫu nhiên mật mã học**, lưu **băm** của token (không lưu nguyên) kèm hạn ngắn (15 đến 60 phút) và chỉ dùng được **một lần**.
+2. Gửi liên kết chứa token qua email của chính chủ.
+3. Khi dùng, kiểm tra token, đặt mật khẩu mới, **huỷ tất cả phiên cũ** và token đó.
+4. Gửi email thông báo "mật khẩu của bạn đã đổi".
+
+## Lỗi thường gặp
+
+- **Lưu mật khẩu nguyên văn hoặc băm nhanh không muối**.
+- **Dùng chung một muối cho mọi người**.
+- **Thông báo lỗi tiết lộ email có tồn tại**.
+- **Không giới hạn số lần đăng nhập**.
+- **Mã đặt lại mật khẩu đoán được hoặc không hết hạn**.
+- **Không huỷ phiên ở server khi đăng xuất**.
+
+## Tóm tắt
+
+- Chỉ lưu giá trị băm chậm, có muối riêng (Argon2id, scrypt, bcrypt); dùng thư viện hoặc dịch vụ xác thực có sẵn.
+- Chính sách hiện đại: ưu tiên độ dài, chặn mật khẩu đã lộ, không bắt đổi định kỳ.
+- Bật MFA, tốt nhất là khoá bảo mật hoặc passkey.
+- Phiên: mã ngẫu nhiên, cookie bảo mật, đổi mã sau đăng nhập, hết hạn và huỷ được ở server.
+- Giới hạn thử, báo lỗi chung chung, luồng đặt lại mật khẩu có token dùng một lần và hết hạn ngắn.
