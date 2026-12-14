@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuth } from "@/core/auth/AuthProvider";
+import { ProgressProvider } from "@/core/progress/ProgressProvider";
 import { Sidebar, type SidebarSubject } from "./Sidebar";
 
 /** Khung ứng dụng: chặn người chưa đăng nhập và hiển thị sidebar. */
@@ -29,9 +30,11 @@ export function AppShell({
   }
 
   return (
-    <div className="flex min-h-screen flex-1 flex-col md:flex-row">
-      <Sidebar subjects={subjects} />
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
+    <ProgressProvider>
+      <div className="flex min-h-screen flex-1 flex-col md:flex-row">
+        <Sidebar subjects={subjects} />
+        <div className="min-w-0 flex-1">{children}</div>
+      </div>
+    </ProgressProvider>
   );
 }

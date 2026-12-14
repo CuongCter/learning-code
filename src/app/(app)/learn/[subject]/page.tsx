@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import type { CSSProperties } from "react";
 import { getSubject, getSubjects } from "@/core/registry";
 import { LessonRow } from "@/core/ui/LessonRow";
+import { SubjectProgress } from "@/core/ui/SubjectProgress";
 
 export function generateStaticParams() {
   return getSubjects().map((s) => ({ subject: s.id }));
@@ -37,6 +38,9 @@ export default async function SubjectPage({
           <p className="mt-3 text-sm text-muted">
             {s.lessons.length} bài, {s.cards.length} thẻ, {s.quizzes.length} câu hỏi
           </p>
+          <div className="w-64 max-w-full">
+            <SubjectProgress subjectId={s.id} lessonIds={s.lessons.map((l) => l.id)} />
+          </div>
         </div>
       </header>
 

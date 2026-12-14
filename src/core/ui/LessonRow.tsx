@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { lessonKey, useDoneLessons } from "@/core/progress/localProgress";
+import { lessonKey, useProgress } from "@/core/progress/ProgressProvider";
 
 export function LessonRow({
   subjectId,
@@ -14,7 +14,7 @@ export function LessonRow({
   title: string;
   minutes?: number;
 }) {
-  const { done } = useDoneLessons();
+  const { done } = useProgress();
   const isDone = done.has(lessonKey(subjectId, lessonId));
 
   return (

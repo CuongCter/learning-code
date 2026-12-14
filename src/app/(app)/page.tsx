@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { getSubjects } from "@/core/registry";
+import { StreakLine } from "@/core/ui/StreakLine";
+import { SubjectProgress } from "@/core/ui/SubjectProgress";
 
 export default function Dashboard() {
   const subjects = getSubjects();
@@ -12,6 +14,7 @@ export default function Dashboard() {
       <p className="mt-3 max-w-prose font-serif text-lg leading-relaxed text-muted">
         Mỗi môn là một cuốn riêng. Chọn một cuốn để học tiếp.
       </p>
+      <StreakLine />
 
       <ul className="mt-12 flex flex-wrap items-end gap-x-7 gap-y-10 border-b-[3px] border-ink/80 px-2 pb-0">
         {subjects.map((s, i) => (
@@ -43,7 +46,11 @@ export default function Dashboard() {
 
       <ul className="mt-8 grid gap-x-10 gap-y-4 sm:grid-cols-2">
         {subjects.map((s) => (
-          <li key={s.id} className="border-l-4 pl-4" style={{ borderColor: s.color }}>
+          <li
+            key={s.id}
+            className="border-l-4 pl-4"
+            style={{ borderColor: s.color, "--subject": s.color } as CSSProperties}
+          >
             <Link
               href={`/learn/${s.id}`}
               className="font-semibold hover:underline"
@@ -54,6 +61,7 @@ export default function Dashboard() {
             <p className="mt-1 text-xs text-muted">
               {s.lessons.length} bài, {s.cards.length} thẻ, {s.quizzes.length} câu hỏi
             </p>
+            <SubjectProgress subjectId={s.id} lessonIds={s.lessons.map((l) => l.id)} />
           </li>
         ))}
       </ul>
