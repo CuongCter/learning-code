@@ -20,7 +20,8 @@
     "react-dom": "19.3.1",
     "rehype-pretty-code": "^0.14.6",
     "remark-gfm": "^4.0.1",
-    "shiki": "^4.6.1"
+    "shiki": "^4.6.1",
+    "sucrase": "^3.35.1"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

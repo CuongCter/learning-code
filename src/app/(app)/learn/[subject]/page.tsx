@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import type { CSSProperties } from "react";
 import { getSubject, getSubjects } from "@/core/registry";
 import { LessonRow } from "@/core/ui/LessonRow";
+import { PracticeLinks } from "@/core/ui/PracticeLinks";
 import { SubjectProgress } from "@/core/ui/SubjectProgress";
 
 export function generateStaticParams() {
@@ -43,6 +44,12 @@ export default async function SubjectPage({
           </div>
         </div>
       </header>
+
+      <PracticeLinks
+        subjectId={s.id}
+        quizCount={s.quizzes.length}
+        exerciseIds={(s.exercises ?? []).map((e) => e.id)}
+      />
 
       <h2 className="mt-14 text-xl font-semibold">Lộ trình</h2>
       <ol className="mt-6 border-l-2 border-line">

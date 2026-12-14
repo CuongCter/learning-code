@@ -1,6 +1,6 @@
 /** Hợp đồng chung: mỗi môn học phải xuất ra một SubjectManifest. */
 
-export type ContentKind = "lesson" | "flashcard" | "quiz";
+export type ContentKind = "lesson" | "flashcard" | "quiz" | "exercise";
 
 export interface LessonMeta {
   id: string;
@@ -31,6 +31,21 @@ export interface QuizQuestion {
   explanation?: string;
 }
 
+/** Bài tập code chạy trong trình duyệt (TypeScript hoặc JavaScript). */
+export interface CodeExercise {
+  id: string;
+  title: string;
+  prompt: string;
+  /** Code khởi đầu hiển thị trong ô soạn thảo */
+  starter: string;
+  /**
+   * Đoạn test JavaScript, chạy chung phạm vi với code của người học.
+   * Có sẵn `test(tên, () => {...})` và `assert(điều_kiện, thông_báo)`.
+   */
+  tests: string;
+  hint?: string;
+}
+
 export interface SubjectManifest {
   /** Duy nhất, dùng trong URL: /learn/<id> */
   id: string;
@@ -45,4 +60,5 @@ export interface SubjectManifest {
   lessons: LessonMeta[];
   cards: Flashcard[];
   quizzes: QuizQuestion[];
+  exercises?: CodeExercise[];
 }
