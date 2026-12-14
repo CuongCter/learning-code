@@ -1,0 +1,138 @@
+Mỗi chương trình đang chạy là một **tiến trình** (process). Trên máy chủ bạn cần biết cái gì đang chạy, dừng cái bị treo, chạy việc dài ở nền, và quản lý các **dịch vụ** (web server, cơ sở dữ liệu) tự khởi động cùng máy.
+
+## Xem tiến trình
+
+```bash
+ps aux                       # liệt kê mọi tiến trình
+ps aux | grep node           # tìm tiến trình Node
+top                          # bảng theo dõi tài nguyên, cập nhật liên tục (q để thoát)
+htop                         # bản dễ nhìn hơn nếu đã cài
+pgrep -a node                # tìm theo tên, in mã và lệnh đầy đủ
+```
+
+Mỗi tiến trình có một **PID** (mã số). Các cột đáng chú ý của `ps aux`: `USER` (chủ), `PID`, `%CPU`, `%MEM`, `COMMAND`.
+
+Một số đo lường kèm theo:
+
+```bash
+free -h                      # bộ nhớ RAM đã dùng và còn trống
+df -h                        # dung lượng ổ đĩa theo từng phân vùng
+du -sh node_modules          # một thư mục nặng bao nhiêu
+uptime                       # máy chạy bao lâu, tải trung bình
+```
+
+## Dừng tiến trình
+
+```bash
+kill 4321                    # gửi tín hiệu TERM: yêu cầu dừng lịch sự
+kill -9 4321                 # tín hiệu KILL: buộc dừng ngay, không dọn dẹp
+pkill node                   # dừng mọi tiến trình theo tên
+```
+
+Hãy thử `kill` thường trước để chương trình có cơ hội lưu và đóng kết nối; chỉ dùng `kill -9` khi nó không phản hồi. Tìm chương trình đang chiếm cổng:
+
+```bash
+lsof -i :3000                # tiến trình nào đang nghe cổng 3000
+ss -ltnp                     # liệt kê các cổng đang nghe
+```
+
+Lỗi "port already in use" khi chạy server hầu như luôn do một tiến trình cũ còn sống; tìm PID rồi `kill`.
+
+## Chạy ở nền và foreground
+
+Mặc định lệnh chạy ở **foreground**, chiếm terminal cho tới khi xong.
+
+```bash
+npm run build &              # & chạy ở nền, trả lại dấu nhắc
+jobs                         # xem công việc nền của phiên này
+fg %1                        # đưa công việc 1 trở lại foreground
+```
+
+Phím tắt: **Ctrl+C** dừng hẳn, **Ctrl+Z** tạm dừng (rồi `bg` để cho chạy tiếp ở nền).
+
+Vấn đề: tiến trình nền gắn với phiên terminal; đóng phiên là nó chết. Để chạy sống sau khi đóng phiên:
+
+```bash
+nohup node server.js > ra.log 2>&1 &
+```
+
+`nohup` bỏ qua tín hiệu "đóng terminal". Với ứng dụng thật, đừng dùng cách này lâu dài mà dùng dịch vụ hệ thống (phần dưới) hoặc trình quản lý tiến trình.
+
+## Dịch vụ với systemd
+
+Các Linux hiện đại dùng **systemd** quản lý dịch vụ: tự khởi động khi bật máy, tự chạy lại khi sập, ghi log tập trung.
+
+```bash
+sudo systemctl status nginx         # trạng thái dịch vụ
+sudo systemctl start nginx          # bật
+sudo systemctl stop nginx           # tắt
+sudo systemctl restart nginx        # khởi động lại
+sudo systemctl reload nginx         # nạp lại cấu hình, không ngắt kết nối
+sudo systemctl enable nginx         # tự chạy khi khởi động máy
+sudo systemctl disable nginx
+```
+
+Để biến ứng dụng Node của bạn thành dịch vụ, tạo file đơn vị `/etc/systemd/system/blog.service`:
+
+```text
+[Unit]
+Description=Blog app
+After=network.target
+
+[Service]
+User=lan
+WorkingDirectory=/home/lan/blog
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now blog
+```
+
+`Restart=on-failure` tự bật lại khi sập; `enable --now` vừa bật vừa đăng ký chạy cùng máy.
+
+## Đọc log của dịch vụ
+
+```bash
+journalctl -u blog                  # log của dịch vụ blog
+journalctl -u blog -f               # theo dõi trực tiếp
+journalctl -u blog --since "1 hour ago"
+journalctl -u blog -p err           # chỉ mức lỗi trở lên
+```
+
+Chẩn đoán điển hình: dịch vụ không lên → `systemctl status` xem lỗi tóm tắt → `journalctl -u ... -n 50` xem log chi tiết → sửa cấu hình hoặc quyền → `restart`.
+
+## Lên lịch việc lặp: cron
+
+```bash
+crontab -e                          # sửa lịch của bạn
+```
+
+```text
+# phút giờ ngày tháng thứ  lệnh
+30 2 * * *   /home/lan/sao-luu.sh      # 2:30 sáng mỗi ngày
+*/5 * * * *  /home/lan/kiem-tra.sh     # mỗi 5 phút
+```
+
+Cron chạy với môi trường rất tối giản: hãy dùng đường dẫn tuyệt đối và chuyển log ra file để xem lại.
+
+## Lỗi thường gặp
+
+- **`kill -9` ngay lập tức**: tiến trình không kịp dọn dẹp, để lại file khoá, kết nối dở.
+- **Chạy server bằng `&` rồi đóng terminal**: server chết; dùng systemd.
+- **Quên `daemon-reload`** sau khi sửa file `.service`.
+- **Đường dẫn tương đối trong cron**: lệnh chạy ở thư mục khác bạn nghĩ.
+- **Đầy ổ đĩa** làm dịch vụ lỗi khó hiểu; `df -h` là phản xạ đầu tiên.
+
+## Tóm tắt
+
+- Tiến trình có PID; `ps`, `top`, `pgrep` xem, `kill` dừng, `lsof -i` tìm tiến trình chiếm cổng.
+- `&`, `jobs`, `fg`, `Ctrl+Z` điều khiển việc nền; `nohup` giữ sống sau khi đóng terminal.
+- `systemctl` quản lý dịch vụ; `journalctl` đọc log; file `.service` biến ứng dụng thành dịch vụ.
+- `cron` chạy việc theo lịch; luôn dùng đường dẫn tuyệt đối.

@@ -1,0 +1,112 @@
+**SSH** (Secure Shell) cho bạn mở terminal trên một máy ở xa qua mạng, với kết nối được mã hoá. Đó là cách bạn quản lý máy chủ, triển khai ứng dụng, và cũng là cách Git xác thực với GitHub.
+
+## Kết nối cơ bản
+
+```bash
+ssh lan@203.0.113.10             # người dùng lan trên máy có IP đó
+ssh lan@may-chu.example.com      # dùng tên miền
+ssh -p 2222 lan@may-chu.example.com   # cổng khác 22
+```
+
+Lần đầu kết nối, SSH hỏi bạn có tin **dấu vân tay** (fingerprint) của máy chủ không; khi đồng ý, nó được lưu vào `~/.ssh/known_hosts`. Nếu về sau dấu vân tay thay đổi, SSH cảnh báo lớn: có thể máy chủ đã cài lại, hoặc ai đó đang giả mạo. Đừng bỏ qua cảnh báo khi chưa hiểu lý do.
+
+Sau khi vào, mọi lệnh bạn gõ chạy trên máy kia; `exit` để thoát. Bạn cũng chạy được một lệnh rồi trở lại ngay:
+
+```bash
+ssh lan@may-chu uptime
+ssh lan@may-chu "df -h && free -h"
+```
+
+## Xác thực bằng khoá thay mật khẩu
+
+Mật khẩu có thể bị đoán hoặc dò. **Cặp khoá** an toàn hơn:
+
+- **Khoá riêng** (private key) nằm trên máy bạn, **không bao giờ chia sẻ**.
+- **Khoá công khai** (public key) đặt trên máy chủ; ai có khoá riêng tương ứng thì vào được.
+
+```bash
+ssh-keygen -t ed25519 -C "lan@laptop"
+# tạo ~/.ssh/id_ed25519 (riêng) và ~/.ssh/id_ed25519.pub (công khai)
+# nên đặt cụm mật khẩu (passphrase) để bảo vệ khoá riêng
+
+ssh-copy-id lan@may-chu           # chép khoá công khai lên máy chủ
+ssh lan@may-chu                   # từ giờ vào bằng khoá
+```
+
+Khoá công khai được thêm vào file `~/.ssh/authorized_keys` trên máy chủ. Quyền file quan trọng: thư mục `~/.ssh` nên là `700`, khoá riêng `600`; nếu quá rộng SSH từ chối dùng.
+
+Để GitHub nhận bạn: sao chép nội dung file `id_ed25519.pub` vào phần SSH keys trong cài đặt tài khoản, rồi kiểm tra bằng `ssh -T git@github.com`.
+
+## File cấu hình ~/.ssh/config
+
+Thay vì gõ dài, đặt bí danh:
+
+```text
+Host may-chu
+    HostName 203.0.113.10
+    User lan
+    Port 22
+    IdentityFile ~/.ssh/id_ed25519
+```
+
+Khi đó chỉ cần `ssh may-chu`, và `scp`, `rsync`, `git` cũng dùng được bí danh này.
+
+## Sao chép file qua SSH
+
+```bash
+scp bao-cao.pdf lan@may-chu:/home/lan/        # gửi file lên
+scp lan@may-chu:/var/log/app.log .            # lấy file về thư mục hiện tại
+scp -r thu-muc/ lan@may-chu:/home/lan/        # cả thư mục
+
+rsync -avz --progress du-an/ lan@may-chu:/var/www/du-an/
+```
+
+`rsync` thông minh hơn `scp`: chỉ chuyển phần **thay đổi**, tiếp tục được khi gián đoạn, nên hợp để triển khai và sao lưu. Cẩn thận dấu `/` cuối đường dẫn nguồn: `du-an/` sao chép nội dung bên trong, còn `du-an` sao chép cả thư mục.
+
+## Chuyển tiếp cổng (tunnel)
+
+Truy cập một dịch vụ chỉ mở nội bộ trên máy chủ, ví dụ cơ sở dữ liệu chỉ lắng nghe `localhost`:
+
+```bash
+ssh -L 5433:localhost:5432 lan@may-chu
+# giờ kết nối tới localhost:5433 trên máy bạn = tới cổng 5432 trên máy chủ
+```
+
+Cách này cho phép dùng công cụ trên máy bạn để làm việc với dịch vụ nội bộ mà **không phải mở cổng ra Internet**.
+
+## Làm việc bền vững trên máy chủ
+
+Mất mạng làm phiên SSH đứt và giết các việc đang chạy. Dùng **tmux** để phiên sống độc lập với kết nối:
+
+```bash
+tmux new -s lam-viec        # tạo phiên mới
+# ...chạy việc dài...
+# Ctrl+B rồi D: tách khỏi phiên (việc vẫn chạy)
+tmux attach -t lam-viec     # nối lại sau khi vào lại SSH
+```
+
+## Giữ máy chủ an toàn
+
+Máy chủ nối Internet bị dò quét liên tục. Những việc tối thiểu:
+
+- **Tắt đăng nhập bằng mật khẩu**, chỉ cho khoá (`PasswordAuthentication no` trong `/etc/ssh/sshd_config`), và **tắt đăng nhập root** trực tiếp (`PermitRootLogin no`).
+- **Kiểm tra cấu hình trước khi áp dụng và giữ một phiên đang mở**: sửa sai có thể tự khoá mình ra ngoài.
+- Cài đặt **tường lửa** chỉ mở cổng cần thiết (SSH, 80, 443).
+- **Cập nhật** hệ thống thường xuyên.
+- Đặt cụm mật khẩu cho khoá riêng, mỗi thiết bị một khoá, và gỡ khoá khỏi `authorized_keys` khi không dùng nữa.
+- Không đưa khoá riêng lên Git, chat hay thư mục đồng bộ chung.
+
+## Chẩn đoán khi không vào được
+
+```bash
+ssh -v lan@may-chu          # in chi tiết quá trình kết nối (thêm v để chi tiết hơn)
+```
+
+Gợi ý các lỗi: `Connection refused` (dịch vụ SSH không chạy hoặc sai cổng), `Connection timed out` (tường lửa hoặc sai địa chỉ), `Permission denied (publickey)` (khoá không khớp hoặc sai quyền file), `Host key verification failed` (dấu vân tay thay đổi).
+
+## Tóm tắt
+
+- SSH mở phiên terminal mã hoá tới máy ở xa: `ssh nguoi@may`.
+- Dùng cặp khoá (`ssh-keygen`, `ssh-copy-id`), giữ khoá riêng bí mật và quyền file chặt.
+- `~/.ssh/config` đặt bí danh; `scp` và `rsync` chuyển file; `-L` chuyển tiếp cổng; `tmux` giữ việc dài.
+- Bảo vệ máy chủ: tắt mật khẩu và root, dùng tường lửa, cập nhật thường xuyên.

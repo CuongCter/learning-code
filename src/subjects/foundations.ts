@@ -22,20 +22,6 @@ export const foundationOutlines = [
     ],
   }),
   outline({
-    id: "terminal",
-    title: "Terminal và Linux",
-    description: "Làm việc bằng dòng lệnh: di chuyển, sửa file, chạy chương trình và đọc log.",
-    icon: "TM",
-    color: SLATE,
-    kind: "foundation",
-    level: 1,
-    usedFor: ["Backend", "DevOps", "Bảo mật", "Dữ liệu"],
-    stages: [
-      ["Dòng lệnh cơ bản", "Thư mục và file", "Xem và tìm nội dung", "Quyền truy cập"],
-      ["Làm việc hằng ngày", "Tiến trình và dịch vụ", "Biến môi trường", "SSH vào máy chủ"],
-    ],
-  }),
-  outline({
     id: "mang-http",
     title: "Mạng và HTTP",
     description: "Dữ liệu đi từ trình duyệt đến máy chủ như thế nào: IP, DNS, TCP, HTTP, HTTPS.",

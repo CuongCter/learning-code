@@ -1,0 +1,105 @@
+Chương trình cần biết nhiều thứ không nên viết cứng trong code: địa chỉ cơ sở dữ liệu, khoá API, chế độ chạy là phát triển hay thật. **Biến môi trường** là cách tiêu chuẩn để đưa những giá trị đó vào từ bên ngoài.
+
+## Biến môi trường là gì
+
+Một cặp `TÊN=giá trị` gắn với tiến trình và được **kế thừa** bởi mọi tiến trình con. Quy ước tên viết hoa, nối bằng gạch dưới.
+
+```bash
+echo $HOME                  # /home/lan
+echo $USER                  # lan
+echo $PATH                  # danh sách thư mục tìm lệnh
+env                         # liệt kê mọi biến môi trường
+printenv NODE_ENV           # xem một biến
+```
+
+## Đặt biến
+
+```bash
+GREETING="Xin chào"                    # biến shell: chỉ shell hiện tại thấy
+export GREETING="Xin chào"             # biến môi trường: tiến trình con cũng thấy
+export API_URL=https://api.example.com
+unset GREETING                         # xoá
+```
+
+Phân biệt: không có `export` thì chương trình chạy từ shell **không** nhận được biến. Cách nhanh cho **một lần chạy**:
+
+```bash
+NODE_ENV=production PORT=8080 node server.js
+```
+
+Biến chỉ tồn tại cho lệnh đó. Chương trình Node đọc chúng bằng `process.env.PORT`; Python dùng `os.environ["PORT"]`.
+
+## PATH: shell tìm lệnh ở đâu
+
+Khi bạn gõ `node`, shell không biết nó nằm đâu. Nó duyệt từng thư mục trong `PATH` (cách nhau dấu `:`) cho tới khi thấy file `node` chạy được.
+
+```bash
+echo $PATH
+# /usr/local/bin:/usr/bin:/bin:/home/lan/.local/bin
+which node                  # đường dẫn thực sự được dùng
+export PATH="$HOME/bin:$PATH"     # thêm thư mục của bạn lên đầu
+```
+
+Lỗi `command not found` thường nghĩa là chương trình chưa cài hoặc thư mục chứa nó chưa nằm trong `PATH`.
+
+## Làm cho biến tồn tại lâu dài
+
+Biến đặt trong một phiên sẽ mất khi đóng terminal. Để giữ, ghi vào file khởi động của shell:
+
+```bash
+echo 'export EDITOR=nano' >> ~/.bashrc     # bash; với zsh là ~/.zshrc
+source ~/.bashrc                           # nạp lại ngay, không cần mở terminal mới
+```
+
+Biến dành cho một ứng dụng cụ thể thì đặt ở nơi chạy ứng dụng: file `.service` của systemd (`Environment=`), cấu hình của nền tảng triển khai, hoặc file `.env`.
+
+## File .env
+
+Trong dự án, ta hay gom biến vào file `.env` cho từng môi trường:
+
+```text
+DATABASE_URL=postgres://lan:matkhau@localhost:5432/blog
+SESSION_SECRET=chuoi-ngau-nhien-dai
+NODE_ENV=development
+```
+
+Ứng dụng nạp file này lúc khởi động (Node từ phiên bản 20 hỗ trợ `node --env-file=.env server.js`, hoặc thư viện `dotenv`).
+
+**Quy tắc bảo mật quan trọng:**
+
+- **Không commit `.env`**: thêm vào `.gitignore`; thay vào đó commit file mẫu `.env.example` chỉ có tên biến và giá trị giả.
+- Bí mật thật (khoá API, mật khẩu) trên máy chủ lấy từ kho quản lý bí mật của nền tảng, không nằm trong mã nguồn.
+- Biến môi trường **không phải kho an toàn tuyệt đối**: tiến trình cùng người dùng đọc được, và dễ vô tình in ra log. Đừng ghi chúng vào log.
+- Mỗi môi trường (phát triển, thử nghiệm, thật) có giá trị riêng; đừng dùng khoá thật khi phát triển.
+
+## Biến trong frontend
+
+Mã chạy trong trình duyệt **công khai**: ai cũng đọc được. Công cụ build (Vite, Next.js) chỉ đưa vào bundle những biến có tiền tố đặc biệt (`VITE_`, `NEXT_PUBLIC_`). Chỉ đặt giá trị **không bí mật** (địa chỉ API công khai, mã cấu hình Firebase web) vào các biến này. Khoá bí mật ở frontend là khoá đã bị lộ.
+
+## Ví dụ tổng hợp: chạy ứng dụng theo môi trường
+
+```bash
+cp .env.example .env              # tạo file cấu hình cục bộ, rồi sửa giá trị
+export $(grep -v '^#' .env | xargs)   # nạp mọi biến vào phiên (cách nhanh)
+echo "Chạy ở chế độ $NODE_ENV trên cổng ${PORT:-3000}"
+node server.js
+```
+
+`${PORT:-3000}` nghĩa là "dùng `PORT` nếu có, không thì `3000`": mẫu thường gặp để đặt giá trị mặc định.
+
+## Lỗi thường gặp
+
+- **Quên `export`** nên chương trình con không thấy biến.
+- **Commit `.env`** chứa bí mật lên kho công khai.
+- **Có khoảng trắng quanh dấu bằng** (`A = 1`): shell hiểu thành lệnh `A`; viết `A=1`.
+- **Quên nháy** khi giá trị có khoảng trắng hoặc ký tự đặc biệt.
+- **Sửa `.bashrc` nhưng không `source`** rồi thắc mắc vì sao chưa có tác dụng.
+- **Đặt bí mật vào biến frontend** có tiền tố công khai.
+
+## Tóm tắt
+
+- Biến môi trường đưa cấu hình và bí mật vào chương trình từ bên ngoài; tiến trình con kế thừa.
+- `export` để biến lan tới tiến trình con; `TEN=giatri lenh` cho một lần chạy.
+- `PATH` quyết định shell tìm lệnh ở đâu.
+- Giữ lâu dài qua `.bashrc` hoặc cấu hình dịch vụ; `.env` không bao giờ commit, chỉ commit `.env.example`.
+- Mã trình duyệt là công khai, đừng để bí mật vào biến frontend.

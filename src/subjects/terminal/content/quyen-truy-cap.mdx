@@ -1,0 +1,107 @@
+Linux là hệ điều hành **nhiều người dùng**: mỗi file thuộc về một người và một nhóm, và có quy tắc ai được đọc, ghi, chạy. Hiểu quyền giúp bạn sửa lỗi `Permission denied` nhanh và giữ máy chủ an toàn.
+
+## Đọc thông tin quyền
+
+```bash
+ls -l
+# -rw-r--r--  1 lan  nhom-dev   1204 Mar  3 10:00 README.md
+# -rwxr-xr-x  1 lan  nhom-dev    312 Mar  3 10:05 chay.sh
+# drwxr-x---  2 lan  nhom-dev   4096 Mar  3 10:10 bi-mat
+```
+
+Mỗi dòng gồm: chuỗi quyền, số liên kết, **chủ sở hữu** (`lan`), **nhóm** (`nhom-dev`), kích thước, thời gian, tên.
+
+Chuỗi quyền gồm 10 ký tự: `-rwxr-xr-x`.
+
+- Ký tự đầu là loại: `-` file thường, `d` thư mục, `l` liên kết tượng trưng.
+- Ba nhóm ba ký tự tiếp: quyền của **chủ sở hữu** (user), của **nhóm** (group), của **những người khác** (others).
+- Trong mỗi nhóm: `r` đọc, `w` ghi, `x` thực thi, `-` là không có.
+
+Vậy `-rwxr-xr-x`: chủ được đọc, ghi, chạy; nhóm và người khác chỉ được đọc và chạy.
+
+Ý nghĩa với **thư mục** hơi khác: `r` là xem danh sách bên trong, `w` là tạo hoặc xoá file trong đó, `x` là đi vào được (`cd`) và truy cập các mục trong đó.
+
+## Đổi quyền: chmod
+
+Có hai cách viết. **Dạng chữ**:
+
+```bash
+chmod u+x chay.sh        # thêm quyền chạy cho chủ (u: user)
+chmod g-w README.md      # bớt quyền ghi của nhóm (g: group)
+chmod o-rwx bi-mat       # người khác mất mọi quyền (o: others)
+chmod a+r README.md      # mọi người được đọc (a: all)
+```
+
+**Dạng số (bát phân)**: mỗi quyền là một bit: `r = 4`, `w = 2`, `x = 1`. Cộng lại cho mỗi nhóm:
+
+| Số | Quyền |
+| --- | --- |
+| 7 | rwx (4+2+1) |
+| 6 | rw- (4+2) |
+| 5 | r-x (4+1) |
+| 4 | r-- |
+| 0 | --- |
+
+```bash
+chmod 755 chay.sh        # rwxr-xr-x: chủ toàn quyền, người khác đọc và chạy
+chmod 644 README.md      # rw-r--r--: chủ sửa được, người khác chỉ đọc
+chmod 600 khoa-rieng     # rw-------: chỉ chủ đọc và ghi
+chmod -R 750 du-an       # áp dụng cho cả thư mục (-R: đệ quy)
+```
+
+Hai số quen thuộc: **755** cho file chạy được và thư mục, **644** cho file thường.
+
+## Chạy một script
+
+```bash
+echo '#!/bin/bash' > chao.sh
+echo 'echo "Xin chào $USER"' >> chao.sh
+./chao.sh                 # bash: ./chao.sh: Permission denied
+chmod +x chao.sh
+./chao.sh                 # Xin chào lan
+```
+
+Dòng đầu `#!/bin/bash` (shebang) cho hệ thống biết dùng chương trình nào để chạy file. Cần gõ `./` vì thư mục hiện tại không nằm trong danh sách tìm lệnh mặc định.
+
+## Đổi chủ sở hữu: chown
+
+```bash
+sudo chown lan:nhom-dev du-lieu.db       # đổi chủ thành lan, nhóm nhom-dev
+sudo chown -R www-data:www-data /var/www/site
+```
+
+Đổi chủ thường cần quyền quản trị. Ứng dụng web chạy bằng một tài khoản riêng (như `www-data`); nó phải có quyền đọc file của site mà **không** được có quyền sửa mã nguồn không cần thiết.
+
+## sudo và người dùng root
+
+`root` là siêu người dùng, vượt qua mọi kiểm tra quyền. Làm việc hằng ngày bằng root rất nguy hiểm: một lệnh gõ nhầm có thể phá hệ thống. Vì thế ta dùng tài khoản thường và **`sudo`** để chạy từng lệnh với quyền root khi cần:
+
+```bash
+sudo apt update              # cập nhật danh sách gói (Debian, Ubuntu)
+sudo systemctl restart nginx
+whoami                       # tôi đang là ai
+id                           # người dùng và các nhóm
+```
+
+Nguyên tắc **đặc quyền tối thiểu**: mỗi người và mỗi chương trình chỉ có đúng quyền cần để làm việc của nó.
+
+## Khi gặp Permission denied
+
+1. `ls -l ten-file` xem quyền, chủ và nhóm.
+2. `whoami` và `id` xem bạn là ai, thuộc nhóm nào.
+3. Quyết định đúng: file cần cho bạn quyền (`chmod`), hay bạn cần thuộc nhóm (`usermod`), hay thật sự cần `sudo`?
+4. Đừng đặt `chmod 777` (mọi người mọi quyền) cho "chạy được là xong": đó là lỗ hổng bảo mật, nhất là trên máy chủ.
+
+## Lỗi thường gặp
+
+- **`chmod -R 777`** để "hết lỗi": mở toang quyền cho mọi tài khoản.
+- **Dùng `sudo` cho mọi thứ**: file sinh ra thuộc root, lần sau tài khoản thường không sửa được.
+- **Khoá riêng SSH quyền quá rộng**: ssh từ chối dùng; cần `chmod 600`.
+- **Quên quyền `x` trên thư mục**: có `r` mà không `x` thì vào không được.
+
+## Tóm tắt
+
+- Mỗi file có chủ, nhóm và ba bộ quyền `rwx` cho chủ, nhóm, người khác.
+- `chmod` đổi quyền (dạng chữ hoặc số: `r=4`, `w=2`, `x=1`); 755 và 644 rất phổ biến.
+- `chown` đổi chủ; `sudo` chạy một lệnh với quyền root khi thật cần.
+- Theo đặc quyền tối thiểu; đừng đặt 777.

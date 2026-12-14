@@ -1,0 +1,107 @@
+Phần lớn công việc trên terminal là **đọc**: xem file cấu hình, đọc log, tìm một dòng trong hàng nghìn dòng. Bài này dạy các công cụ đọc và tìm, rồi cách nối chúng lại bằng ống dẫn (pipe).
+
+## Xem nội dung file
+
+```bash
+cat README.md              # in toàn bộ file
+less nhat-ky.log           # xem từng trang (q để thoát, / để tìm, phím cách để xuống trang)
+head -n 20 nhat-ky.log     # 20 dòng đầu
+tail -n 20 nhat-ky.log     # 20 dòng cuối
+tail -f nhat-ky.log        # theo dõi file, in thêm dòng mới khi được ghi (Ctrl+C để dừng)
+wc -l nhat-ky.log          # đếm số dòng
+```
+
+`cat` hợp với file ngắn. Với file lớn dùng `less`, vì in cả triệu dòng ra màn hình vô ích. `tail -f` là công cụ hằng ngày khi đọc log của ứng dụng đang chạy.
+
+## Tìm nội dung trong file: grep
+
+`grep` in ra những dòng khớp một mẫu.
+
+```bash
+grep "ERROR" nhat-ky.log             # các dòng có chữ ERROR
+grep -i "error" nhat-ky.log          # không phân biệt hoa thường
+grep -n "timeout" nhat-ky.log        # kèm số dòng
+grep -v "DEBUG" nhat-ky.log          # đảo: dòng KHÔNG chứa DEBUG
+grep -c "ERROR" nhat-ky.log          # chỉ đếm số dòng khớp
+grep -r "NOTE" src/                  # tìm đệ quy trong cả thư mục
+grep -E "ERROR|WARN" nhat-ky.log     # biểu thức chính quy mở rộng: ERROR hoặc WARN
+```
+
+Mẫu tìm của `grep` là biểu thức chính quy, bạn đã gặp ở bài JavaScript.
+
+## Tìm file: find
+
+```bash
+find . -name "*.log"                 # file .log trong thư mục này và bên dưới
+find src -type f -name "*.test.js"   # chỉ file thường, tên khớp mẫu
+find . -type d -name node_modules    # tìm thư mục
+find . -name "*.tmp" -mtime +7       # file .tmp sửa cách đây hơn 7 ngày
+```
+
+`grep` tìm **trong nội dung**, `find` tìm **theo tên và thuộc tính** của file.
+
+## Ống dẫn (pipe) và chuyển hướng
+
+Triết lý Unix: mỗi chương trình làm một việc, rồi **nối** chúng.
+
+- `|` (pipe) lấy **đầu ra** của lệnh trái làm **đầu vào** của lệnh phải.
+- `>` ghi đầu ra vào file (ghi đè), `>>` nối thêm vào cuối file.
+- `<` lấy đầu vào từ file.
+
+```bash
+ls | wc -l                                   # đếm số mục trong thư mục
+cat nhat-ky.log | grep ERROR | wc -l         # đếm dòng lỗi
+grep ERROR nhat-ky.log > loi.txt             # lưu các dòng lỗi vào file
+echo "Xong bước 1" >> tien-do.txt            # nối thêm một dòng
+```
+
+Một ví dụ thực tế: tìm 5 địa chỉ IP truy cập nhiều nhất trong log máy chủ web.
+
+```bash
+cut -d' ' -f1 access.log | sort | uniq -c | sort -rn | head -n 5
+```
+
+Từng bước: `cut` lấy cột đầu (IP), `sort` sắp xếp, `uniq -c` gộp dòng trùng và đếm, `sort -rn` xếp theo số đếm giảm dần, `head` lấy năm dòng. Năm công cụ nhỏ cộng lại thành một phân tích mà không cần viết chương trình.
+
+## Các công cụ xử lý văn bản hay dùng
+
+| Lệnh | Việc làm | Ví dụ |
+| --- | --- | --- |
+| `sort` | Sắp xếp dòng | `sort -n so.txt` (xếp theo số) |
+| `uniq` | Gộp dòng trùng liên tiếp (dùng sau `sort`) | `sort a.txt \| uniq -c` |
+| `cut` | Lấy cột | `cut -d',' -f2 du-lieu.csv` |
+| `sed` | Tìm và thay | `sed 's/cu/moi/g' file.txt` |
+| `awk` | Xử lý theo cột và điều kiện | `awk '{print $1}' file.txt` |
+| `tr` | Đổi hoặc xoá ký tự | `tr 'a-z' 'A-Z'` |
+
+## Đầu ra lỗi và đầu ra thường
+
+Mỗi chương trình có hai luồng ra: **stdout** (kết quả) và **stderr** (lỗi). `>` chỉ chuyển hướng stdout. Để chuyển lỗi:
+
+```bash
+lenh-co-the-loi 2> loi.txt          # chỉ lỗi vào file
+lenh-co-the-loi > ra.txt 2>&1       # cả kết quả và lỗi vào cùng một file
+lenh-khong-quan-trong 2> /dev/null  # bỏ lỗi đi (/dev/null là "hố đen")
+```
+
+## Xem so sánh hai file
+
+```bash
+diff cu.txt moi.txt          # chỉ ra khác biệt
+diff -u cu.txt moi.txt       # dạng thống nhất, giống git diff
+```
+
+## Lỗi thường gặp
+
+- **`>` thay vì `>>`**: ghi đè mất nội dung cũ của file.
+- **Dùng `uniq` mà quên `sort` trước**: chỉ gộp dòng trùng **liên tiếp**.
+- **Quên nháy quanh mẫu** có ký tự đặc biệt: shell hiểu sai (`grep "a|b"` khác `grep a|b`).
+- **`cat file | grep ...`** vẫn chạy nhưng thừa; `grep ... file` ngắn hơn.
+- **Đọc file nhị phân bằng `cat`**: làm rối màn hình; dùng `file ten` để biết loại file trước.
+
+## Tóm tắt
+
+- `cat`, `less`, `head`, `tail`, `tail -f`, `wc` để xem file; `grep` tìm trong nội dung; `find` tìm file.
+- `|` nối lệnh, `>` và `>>` ghi ra file; stdout và stderr là hai luồng khác nhau.
+- `sort`, `uniq`, `cut`, `sed`, `awk` ghép với nhau thành phân tích dữ liệu nhanh.
+- Kiểm tra mẫu và luôn nhớ `>` ghi đè.

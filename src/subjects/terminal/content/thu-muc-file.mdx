@@ -1,0 +1,115 @@
+**Terminal** (cửa sổ dòng lệnh) cho bạn điều khiển máy tính bằng chữ: nhanh, lặp lại được, và là cách duy nhất làm việc với hầu hết máy chủ. Bài này dạy bạn đi lại trong hệ thống file và quản lý file, thư mục.
+
+## Terminal, shell và Linux
+
+Ba khái niệm hay bị lẫn:
+
+- **Terminal**: cửa sổ nhận chữ bạn gõ và hiện kết quả.
+- **Shell**: chương trình chạy bên trong, đọc lệnh của bạn và thực hiện. Phổ biến: `bash`, `zsh` (macOS, Linux), PowerShell (Windows).
+- **Linux**: hệ điều hành chạy trên phần lớn máy chủ; lệnh trong khoá này theo kiểu Unix và dùng được trên macOS, Linux, và trên Windows qua **WSL** hoặc Git Bash.
+
+Dấu nhắc lệnh thường dạng `ten@may:~$`. Bạn gõ lệnh sau dấu `$` rồi bấm Enter. Khi hướng dẫn viết `$ ls`, đừng gõ dấu `$`.
+
+## Cấu trúc một lệnh
+
+```bash
+ls -l /var/log
+```
+
+- `ls`: tên lệnh.
+- `-l`: **tuỳ chọn** (option hay flag), thay đổi cách lệnh chạy.
+- `/var/log`: **đối số** (argument), thứ lệnh tác động tới.
+
+Cần biết một lệnh làm gì: `man ls` (trang hướng dẫn, thoát bằng `q`) hoặc `ls --help`.
+
+## Đường dẫn
+
+Hệ thống file là một cái cây bắt đầu từ gốc `/`.
+
+- **Đường dẫn tuyệt đối** bắt đầu từ gốc: `/home/lan/du-an/index.html`.
+- **Đường dẫn tương đối** tính từ thư mục hiện tại: `du-an/index.html`.
+- Ký hiệu đặc biệt: `.` là thư mục hiện tại, `..` là thư mục cha, `~` là thư mục cá nhân (home).
+
+## Di chuyển và xem
+
+```bash
+pwd                 # đang ở đâu (print working directory)
+ls                  # liệt kê file trong thư mục này
+ls -la              # chi tiết, kể cả file ẩn (tên bắt đầu bằng dấu chấm)
+cd du-an            # vào thư mục du-an
+cd ..               # lên một cấp
+cd ~                # về thư mục cá nhân
+cd -                # quay lại thư mục trước đó
+```
+
+Mẹo quan trọng nhất: bấm **Tab** để tự hoàn thành tên file và thư mục; bấm **mũi tên lên** để gọi lại lệnh cũ; **Ctrl+C** dừng lệnh đang chạy; **Ctrl+L** xoá màn hình.
+
+Tên có khoảng trắng cần đặt trong dấu nháy: `cd "Tai lieu"`. Tốt nhất là tự đặt tên file không có dấu cách (dùng `-` hoặc `_`).
+
+## Tạo, sao chép, di chuyển, xoá
+
+```bash
+mkdir blog                    # tạo thư mục
+mkdir -p blog/src/css         # tạo cả chuỗi thư mục lồng nhau
+touch README.md               # tạo file trống (hoặc cập nhật thời gian sửa)
+cp README.md ban-sao.md       # sao chép file
+cp -r blog blog-sao-luu       # sao chép cả thư mục (-r: đệ quy)
+mv ban-sao.md docs.md         # đổi tên (cùng thư mục) hoặc di chuyển (khác thư mục)
+mv docs.md blog/              # di chuyển vào thư mục blog
+rm docs.md                    # xoá file
+rm -r blog-sao-luu            # xoá thư mục và mọi thứ bên trong
+```
+
+**Cẩn thận với `rm`: không có thùng rác.** File bị xoá là mất. Với thư mục, `rm -r` xoá sạch không hỏi. Thói quen an toàn:
+
+- Chạy `ls` cùng đường dẫn trước để xem mình sắp xoá gì.
+- Dùng `rm -i` để được hỏi xác nhận từng file.
+- Tuyệt đối đừng chạy `rm -rf /` hoặc `rm -rf *` khi chưa chắc mình đang đứng ở đâu.
+
+## Ký tự đại diện (wildcard)
+
+Shell mở rộng mẫu trước khi chạy lệnh:
+
+```bash
+ls *.md             # mọi file kết thúc bằng .md
+ls bai-?.md         # bai-1.md, bai-a.md (đúng một ký tự)
+rm *.log            # xoá mọi file log trong thư mục này
+cp src/*.js dist/   # sao chép mọi file .js
+```
+
+`*` khớp mọi chuỗi ký tự, `?` khớp đúng một ký tự. Hãy chạy `ls` với cùng mẫu để xem nó khớp những gì trước khi dùng cùng mẫu đó với `rm`.
+
+## Một ví dụ làm từ đầu
+
+```bash
+cd ~
+mkdir -p hoc-terminal/bai-1
+cd hoc-terminal/bai-1
+touch a.txt b.txt c.log
+ls
+mkdir luu-tru
+mv *.txt luu-tru/
+ls luu-tru
+cd ../..
+pwd
+```
+
+Sau khi chạy: hai file `.txt` nằm trong `luu-tru`, `c.log` ở lại, và `pwd` in ra thư mục `hoc-terminal` trên đường dẫn của bạn.
+
+## Tương đương trên PowerShell (Windows)
+
+Nếu chưa dùng WSL, nhiều lệnh có bí danh: `ls`, `cd`, `pwd`, `mkdir`, `cp`, `mv`, `rm` đều chạy được nhưng hành vi và tuỳ chọn khác. Với việc học backend và DevOps, hãy cài WSL hoặc dùng Git Bash để có môi trường giống máy chủ thật.
+
+## Lỗi thường gặp
+
+- **`No such file or directory`**: sai đường dẫn hoặc sai thư mục hiện tại; kiểm tra bằng `pwd` và `ls`.
+- **Gõ tên có khoảng trắng không có nháy**: lệnh hiểu thành hai đối số.
+- **`rm -r` nhầm thư mục**.
+- **Quên rằng Linux phân biệt hoa thường**: `README.md` và `readme.md` là hai file khác nhau.
+
+## Tóm tắt
+
+- Terminal là cửa sổ, shell là chương trình hiểu lệnh; lệnh gồm tên, tuỳ chọn, đối số.
+- Đường dẫn tuyệt đối bắt đầu từ `/`; `.`, `..`, `~` là lối tắt.
+- `pwd`, `ls`, `cd` để đi lại; `mkdir`, `touch`, `cp`, `mv`, `rm` để quản lý file.
+- Dùng Tab và mũi tên lên để gõ nhanh; `rm` không có thùng rác nên kiểm tra trước.
