@@ -1,0 +1,135 @@
+**HTTP** là ngôn ngữ mà trình duyệt và máy chủ web nói với nhau. Nó đơn giản đến mức đọc được bằng mắt: một yêu cầu bằng chữ và một phản hồi bằng chữ. Hiểu HTTP là điều kiện để làm việc với API, gỡ lỗi mạng và hiểu bảo mật web.
+
+## Request: lời hỏi của client
+
+```http
+GET /api/mon?cap=2 HTTP/1.1
+Host: api.example.com
+Accept: application/json
+Authorization: Bearer abc123
+```
+
+Gồm ba phần: **dòng đầu** (phương thức, đường dẫn, phiên bản), **header** (các cặp `Tên: giá trị`), và **body** (có thể không có), ngăn cách với header bằng một dòng trống. Ví dụ request có body để tạo bài viết:
+
+```http
+POST /api/bai-viet HTTP/1.1
+Host: api.example.com
+Content-Type: application/json
+
+{"tieuDe": "Học HTTP", "noiDung": "..."}
+```
+
+## Phương thức HTTP
+
+| Phương thức | Ý nghĩa | Có body | An toàn | Lặp lại được |
+| --- | --- | --- | --- | --- |
+| **GET** | Lấy tài nguyên | Không | Có | Có |
+| **POST** | Tạo mới hoặc thực hiện một hành động | Có | Không | Không |
+| **PUT** | Thay thế toàn bộ tài nguyên | Có | Không | Có |
+| **PATCH** | Sửa một phần tài nguyên | Có | Không | Thường là không |
+| **DELETE** | Xoá tài nguyên | Thường không | Không | Có |
+
+"Lặp lại được" (idempotent): gọi một lần hay nhiều lần cho cùng kết quả. Xoá bài số 5 hai lần thì bài 5 vẫn không còn; nhưng POST tạo bài hai lần sẽ sinh hai bài. Điều này quan trọng khi mạng lỗi và client muốn thử lại.
+
+**An toàn** nghĩa là không làm thay đổi dữ liệu trên server. GET **không bao giờ** nên dùng để thay đổi dữ liệu (xoá, thanh toán): trình duyệt, công cụ thu thập và bộ nhớ đệm đều có thể gọi GET một cách tự do.
+
+## Response: lời đáp của server
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Cache-Control: max-age=60
+
+[{"id": 1, "ten": "JavaScript"}, {"id": 2, "ten": "React"}]
+```
+
+Gồm **dòng trạng thái** (phiên bản, mã trạng thái, cụm mô tả), **header**, rồi **body**.
+
+## Mã trạng thái
+
+Nhìn chữ số đầu là biết loại:
+
+| Nhóm | Ý nghĩa | Mã hay gặp |
+| --- | --- | --- |
+| **1xx** | Thông tin | `101` Switching Protocols (nâng lên WebSocket) |
+| **2xx** | Thành công | `200` OK, `201` Created, `204` No Content |
+| **3xx** | Chuyển hướng | `301` Moved Permanently, `302` Found, `304` Not Modified |
+| **4xx** | **Lỗi của client** | `400` Bad Request, `401` Unauthorized, `403` Forbidden, `404` Not Found, `409` Conflict, `422` Unprocessable, `429` Too Many Requests |
+| **5xx** | **Lỗi của server** | `500` Internal Server Error, `502` Bad Gateway, `503` Service Unavailable, `504` Gateway Timeout |
+
+Những cặp dễ lẫn:
+
+- **401** là *chưa xác thực* (chưa đăng nhập hoặc token sai); **403** là *đã biết bạn là ai nhưng không được phép*.
+- **301** chuyển vĩnh viễn (trình duyệt và công cụ tìm kiếm ghi nhớ); **302** tạm thời.
+- **502** và **504** thường do server phía sau lỗi hoặc quá chậm trong khi proxy phía trước vẫn sống.
+- **429** cho biết bạn gửi quá nhiều; hãy chờ rồi thử lại, header `Retry-After` thường cho biết chờ bao lâu.
+
+Một API tốt dùng đúng mã: tạo thành công trả `201`, không tìm thấy trả `404`, dữ liệu sai trả `400` hoặc `422`, thay vì luôn `200` rồi để lỗi trong body.
+
+## Xem HTTP bằng mắt
+
+```bash
+curl -i https://example.com                 # in cả header phản hồi
+curl -v https://example.com                 # chi tiết từng bước, cả request
+curl -X POST https://api.example.com/bai-viet \
+  -H "Content-Type: application/json" \
+  -d '{"tieuDe": "Học HTTP"}'
+curl -I https://example.com                 # chỉ lấy header (HEAD)
+```
+
+Trong trình duyệt: mở DevTools, tab **Network**, tải lại trang và bấm vào từng yêu cầu để xem header, body, thời gian.
+
+## Gọi HTTP bằng JavaScript
+
+```js
+async function layMonHoc() {
+  const res = await fetch("https://api.example.com/mon?cap=2", {
+    headers: { Accept: "application/json" },
+  });
+  if (!res.ok) {
+    throw new Error("Lỗi " + res.status + " " + res.statusText);
+  }
+  return res.json();
+}
+
+async function taoBaiViet(duLieu) {
+  const res = await fetch("https://api.example.com/bai-viet", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(duLieu),
+  });
+  if (res.status === 201) return res.json();
+  throw new Error("Không tạo được: " + res.status);
+}
+```
+
+`fetch` **không** báo lỗi cho mã 4xx và 5xx; chỉ lỗi mạng mới làm Promise bị từ chối. Luôn kiểm tra `res.ok`.
+
+## Query string và body
+
+- **Query string** (`?cap=2&q=react`): hợp cho lọc, tìm kiếm, phân trang với GET; dễ chia sẻ liên kết nhưng hiện trên URL và nhật ký, nên **không** đặt mật khẩu hay token ở đây.
+- **Body**: dữ liệu lớn hoặc nhạy cảm; `Content-Type` cho server biết cách đọc (`application/json`, `application/x-www-form-urlencoded`, `multipart/form-data` cho tải file).
+
+## Phiên bản HTTP
+
+- **HTTP/1.1**: dạng chữ, mỗi kết nối xử lý lần lượt từng yêu cầu.
+- **HTTP/2**: nhị phân, nhiều yêu cầu song song trên một kết nối, nén header.
+- **HTTP/3**: chạy trên QUIC (UDP), giảm độ trễ thiết lập và nghẽn.
+
+Trình duyệt và máy chủ tự thương lượng; ngữ nghĩa (phương thức, mã, header) giữ nguyên.
+
+## Lỗi thường gặp
+
+- **Dùng GET để thay đổi dữ liệu**.
+- **Trả `200` cho mọi thứ**, kể cả lỗi.
+- **Nhầm 401 với 403**.
+- **Không kiểm tra `res.ok`** trong `fetch`.
+- **Đặt bí mật trong URL**.
+- **Thử lại POST mà không có khoá chống trùng**: tạo bản ghi hai lần.
+
+## Tóm tắt
+
+- HTTP là cặp request và response dạng chữ: dòng đầu, header, body.
+- Phương thức GET, POST, PUT, PATCH, DELETE có ngữ nghĩa về an toàn và lặp lại được.
+- Mã trạng thái theo nhóm: 2xx thành công, 3xx chuyển hướng, 4xx lỗi client, 5xx lỗi server.
+- Dùng `curl` và tab Network để quan sát; trong JavaScript luôn kiểm tra `res.ok`.

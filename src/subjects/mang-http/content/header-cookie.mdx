@@ -1,0 +1,126 @@
+Header là những "ghi chú bên lề" của mỗi request và response, nơi điều khiển bộ nhớ đệm, định dạng dữ liệu, xác thực và bảo mật. Cookie là cơ chế để máy chủ **nhớ bạn** giữa các request, vì bản thân HTTP không có trí nhớ. Phần lớn lỗi web khó hiểu nằm ở đây.
+
+## HTTP không có trạng thái
+
+Mỗi request độc lập: máy chủ không tự biết request này đến từ người vừa đăng nhập hay một người lạ. Muốn "nhớ", client phải gửi kèm một thứ nhận dạng mỗi lần. Cookie và token làm việc đó.
+
+## Header quan trọng
+
+| Header | Hướng | Dùng để |
+| --- | --- | --- |
+| `Host` | Request | Tên miền đang hỏi (một IP có thể phục vụ nhiều trang) |
+| `Accept` | Request | Định dạng client muốn nhận |
+| `Authorization` | Request | Thông tin xác thực, ví dụ `Bearer` kèm token |
+| `Cookie` | Request | Các cookie client đang giữ cho tên miền này |
+| `Origin` | Request | Trang nào đang gọi (dùng cho CORS) |
+| `Content-Type` | Cả hai | Định dạng của body, kèm bảng mã |
+| `Cache-Control` | Response | Cho phép lưu đệm bao lâu |
+| `Set-Cookie` | Response | Yêu cầu client lưu một cookie |
+| `Location` | Response | Địa chỉ chuyển hướng (3xx) hoặc tài nguyên vừa tạo (201) |
+| `Strict-Transport-Security` | Response | Bắt trình duyệt chỉ dùng HTTPS với trang này |
+
+Tên header không phân biệt hoa thường. Bạn có thể tự đặt header riêng cho ứng dụng.
+
+## Bộ nhớ đệm (cache)
+
+Tải lại cùng một file lớn mỗi lần là lãng phí. `Cache-Control` quy định:
+
+```http
+Cache-Control: public, max-age=31536000, immutable
+Cache-Control: no-cache
+Cache-Control: no-store
+Cache-Control: private
+```
+
+- Dòng 1: lưu cả năm, hợp với file tĩnh có chuỗi băm trong tên.
+- `no-cache`: lưu được nhưng phải hỏi lại server xem còn mới không.
+- `no-store`: tuyệt đối không lưu, cho dữ liệu nhạy cảm.
+- `private`: chỉ trình duyệt được lưu, CDN thì không.
+
+Cơ chế hỏi lại: server gửi `ETag` (dấu vân tay nội dung); lần sau client gửi `If-None-Match` kèm giá trị đó; nếu chưa đổi, server trả `304 Not Modified` không kèm body, tiết kiệm băng thông.
+
+Chiến lược phổ biến: file CSS và JS đặt tên có chuỗi băm (`app.3f9a1c.js`) và cache rất lâu; khi nội dung đổi thì tên đổi nên không bao giờ dính file cũ. Trang HTML thì để ngắn hoặc `no-cache`.
+
+## Cookie
+
+Cookie là mẩu dữ liệu nhỏ server nhờ trình duyệt giữ và tự gửi lại ở các request sau tới cùng nơi.
+
+```http
+HTTP/1.1 200 OK
+Set-Cookie: phien=a1b2c3d4; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600
+```
+
+Các request sau từ trình duyệt tự có:
+
+```http
+GET /tai-khoan HTTP/1.1
+Host: example.com
+Cookie: phien=a1b2c3d4
+```
+
+Server dùng mã `a1b2c3d4` để tra phiên đăng nhập của bạn. Các thuộc tính quyết định mức an toàn:
+
+| Thuộc tính | Tác dụng |
+| --- | --- |
+| `HttpOnly` | JavaScript trong trang **không đọc được** cookie: chống đánh cắp qua XSS |
+| `Secure` | Chỉ gửi qua HTTPS |
+| `SameSite=Lax` hoặc `Strict` | Hạn chế gửi cookie kèm request từ trang khác: chống CSRF |
+| `Max-Age` hoặc `Expires` | Thời hạn; không có thì mất khi đóng trình duyệt |
+| `Path`, `Domain` | Phạm vi áp dụng |
+
+Cookie xác thực nên luôn có `HttpOnly`, `Secure` và `SameSite`. Giới hạn: mỗi cookie khoảng 4 KB và đi kèm **mọi** request, nên đừng nhét nhiều dữ liệu vào.
+
+## Phiên đăng nhập: hai mô hình
+
+**Phiên phía server (session)**: cookie chứa một mã ngẫu nhiên; server giữ dữ liệu phiên (ai, quyền gì) trong bộ nhớ hoặc kho như Redis. Thu hồi phiên dễ bằng cách xoá bản ghi.
+
+**Token (như JWT)**: server ký một chuỗi chứa thông tin người dùng và hạn dùng; client gửi lại trong cookie hoặc header `Authorization`. Server không cần lưu trạng thái nhưng khó thu hồi trước hạn. Môn Bảo mật ứng dụng bàn kỹ hơn.
+
+## Lưu trữ phía trình duyệt khác
+
+| Nơi | Dung lượng | Tự gửi lên server | Dùng cho |
+| --- | --- | --- | --- |
+| Cookie | khoảng 4 KB | **Có**, mọi request | Phiên đăng nhập |
+| `localStorage` | khoảng 5 MB | Không | Tuỳ chọn giao diện, dữ liệu không nhạy cảm |
+| `sessionStorage` | khoảng 5 MB | Không | Dữ liệu theo từng tab |
+| IndexedDB | Lớn | Không | Dữ liệu có cấu trúc, ngoại tuyến |
+
+Bất cứ thứ gì JavaScript đọc được thì XSS cũng đọc được: đừng đặt token nhạy cảm trong `localStorage` nếu có thể dùng cookie `HttpOnly`.
+
+## CORS: vì sao `fetch` bị chặn
+
+Trình duyệt áp dụng **chính sách cùng nguồn gốc** (same-origin policy): trang ở `https://a.com` mặc định không được đọc phản hồi từ `https://b.com`. Nguồn gốc gồm giao thức, tên miền và cổng.
+
+**CORS** là cách server `b.com` cho phép ngoại lệ bằng header:
+
+```http
+Access-Control-Allow-Origin: https://a.com
+Access-Control-Allow-Methods: GET, POST, PUT
+Access-Control-Allow-Headers: Content-Type, Authorization
+```
+
+Với yêu cầu "không đơn giản" (JSON, header tuỳ chỉnh, PUT, DELETE) trình duyệt gửi trước một yêu cầu **preflight** `OPTIONS` để hỏi phép. Lỗi CORS hiện ở **console của trình duyệt**, nhưng cách sửa luôn nằm **ở server**: cấu hình header cho đúng nguồn gốc. Không thể "tắt" nó ở client; và mở `Access-Control-Allow-Origin: *` cho API có dữ liệu riêng tư là sai.
+
+## Quan sát
+
+```bash
+curl -i https://example.com
+curl -i -H "Origin: https://a.com" https://api.example.com/mon
+```
+
+Tab Network và tab **Application** (Cookies, Storage) của DevTools cho bạn xem, sửa và xoá cookie khi gỡ lỗi.
+
+## Lỗi thường gặp
+
+- **Cookie xác thực thiếu `HttpOnly`, `Secure`, `SameSite`**.
+- **Cache file HTML quá lâu** nên người dùng không thấy bản mới.
+- **Cố sửa lỗi CORS ở client**: vô ích, cần sửa server.
+- **Nhét dữ liệu lớn vào cookie**.
+- **Dùng `*` cho CORS kèm cookie** ở API riêng tư.
+
+## Tóm tắt
+
+- Header điều khiển định dạng, cache, xác thực, bảo mật; `Cache-Control` và `ETag` giúp tải ít hơn.
+- HTTP không nhớ gì; cookie (`Set-Cookie` và `Cookie`) mang định danh phiên giữa các request.
+- Cookie xác thực nên có `HttpOnly`, `Secure`, `SameSite`.
+- Same-origin policy chặn đọc chéo nguồn; CORS là ngoại lệ do server cấp bằng header.

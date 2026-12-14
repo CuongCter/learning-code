@@ -1,0 +1,98 @@
+Hầu hết thứ bạn dùng trên Internet theo cùng một mô hình: một bên **hỏi**, một bên **đáp**. Bài này đặt các mảnh vừa học vào bức tranh đầy đủ và cho bạn thấy điều gì xảy ra từ lúc gõ địa chỉ đến lúc thấy trang.
+
+## Client và server
+
+- **Client** (máy khách) chủ động gửi yêu cầu: trình duyệt, ứng dụng điện thoại, một đoạn script.
+- **Server** (máy chủ) chờ và trả lời: một chương trình lắng nghe ở một cổng.
+
+Hai vai này là vai trò, không phải loại máy: laptop của bạn có thể chạy server khi phát triển (`localhost:3000`), và một máy chủ cũng là client khi nó gọi API của dịch vụ khác. Mỗi tương tác là một cặp **yêu cầu** (request) rồi **phản hồi** (response). Server không tự "đẩy" dữ liệu đến client chưa hỏi, trừ các kỹ thuật chuyên biệt như WebSocket.
+
+## Từ địa chỉ đến trang web
+
+Bạn gõ `https://www.example.com/hoc/react?bai=2` rồi bấm Enter:
+
+1. **Phân tích URL**: giao thức `https`, tên miền `www.example.com`, đường dẫn `/hoc/react`, tham số `bai=2`.
+2. **DNS** đổi tên miền thành IP.
+3. **TCP** bắt tay ba bước tới IP đó ở cổng 443.
+4. **TLS** bắt tay, thương lượng khoá mã hoá và kiểm tra chứng chỉ (xem bài HTTPS).
+5. Trình duyệt gửi **yêu cầu HTTP** `GET /hoc/react?bai=2`.
+6. Server xử lý (đọc cơ sở dữ liệu, dựng HTML) và gửi **phản hồi** gồm mã trạng thái, header, nội dung.
+7. Trình duyệt đọc HTML, thấy cần thêm CSS, JavaScript, ảnh nên **lặp lại các bước** để tải từng phần, thường dùng lại kết nối đã mở.
+8. Trình duyệt **dựng trang**: phân tích HTML thành cây DOM, áp CSS, chạy JavaScript, vẽ lên màn hình.
+
+Mỗi bước có thể chậm hoặc hỏng; biết thứ tự này là chìa khoá để gỡ lỗi.
+
+## Cấu trúc URL
+
+```text
+https://www.example.com:443/hoc/react?bai=2&ngon-ngu=vi#phan-3
+giao thức  tên máy      cổng  đường dẫn  chuỗi truy vấn    mảnh
+```
+
+- **Giao thức** (scheme): `https`, `http`.
+- **Tên máy** (host) và **cổng** (mặc định 80 cho http, 443 cho https nên thường được lược).
+- **Đường dẫn** (path): tài nguyên nào trên server.
+- **Chuỗi truy vấn** (query): các cặp `khoá=giá-trị` nối bằng `&`.
+- **Mảnh** (fragment) sau dấu `#`: chỉ trình duyệt dùng (cuộn tới phần tử), **không** gửi lên server.
+
+Ký tự đặc biệt phải được mã hoá phần trăm: dấu cách thành `%20`, `é` thành `%C3%A9`.
+
+```js
+const url = new URL("https://www.example.com/hoc/react?bai=2&ngon-ngu=vi#phan-3");
+console.log(url.hostname);                  // "www.example.com"
+console.log(url.pathname);                  // "/hoc/react"
+console.log(url.searchParams.get("bai"));   // "2"
+console.log(url.hash);                      // "#phan-3"
+```
+
+## Các loại server bạn sẽ gặp
+
+| Loại | Việc làm |
+| --- | --- |
+| **Máy chủ web tĩnh** | Trả file có sẵn (HTML, CSS, JS, ảnh); ví dụ nginx |
+| **Máy chủ ứng dụng** | Chạy code của bạn (Node, Python, Java) để sinh phản hồi động |
+| **Máy chủ cơ sở dữ liệu** | Lưu và truy vấn dữ liệu; thường chỉ ứng dụng nội bộ được gọi |
+| **Reverse proxy, cân bằng tải** | Đứng trước, nhận yêu cầu rồi chuyển tới đúng máy phía sau; xử lý HTTPS, nén, bộ nhớ đệm |
+| **CDN** | Mạng máy chủ nhân bản nội dung khắp thế giới để người dùng tải từ nơi gần nhất |
+
+Kiến trúc điển hình: trình duyệt, CDN, cân bằng tải, máy chủ ứng dụng, cơ sở dữ liệu.
+
+## Tự tay chạy một server nhỏ
+
+Server chỉ là chương trình nghe cổng và trả lời. Với Node.js:
+
+```js
+import { createServer } from "node:http";
+
+const server = createServer((req, res) => {
+  console.log(req.method, req.url);
+  res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+  res.end("Xin chào từ máy chủ!");
+});
+
+server.listen(3000, () => console.log("Nghe tại http://localhost:3000"));
+```
+
+Chạy `node server.js`, mở `http://localhost:3000` rồi quan sát terminal: mỗi lần tải trang một dòng log hiện ra. Bạn vừa thấy cả hai phía của mô hình.
+
+## Việc nào làm ở đâu
+
+- **Client** (trình duyệt): không đáng tin vì người dùng sửa được mọi thứ; phù hợp cho giao diện và tương tác.
+- **Server**: nơi **bắt buộc** kiểm tra quyền, xác thực dữ liệu và giữ bí mật.
+
+Quy tắc: không bao giờ tin dữ liệu từ client. Mọi kiểm tra ở trình duyệt chỉ để thuận tiện; server kiểm tra lại.
+
+## Độ trễ và băng thông
+
+- **Độ trễ** (latency): thời gian một gói đi và về, đo bằng ms, bị giới hạn bởi khoảng cách.
+- **Băng thông** (bandwidth): lượng dữ liệu truyền mỗi giây.
+
+Tải nhiều file nhỏ bị chi phối bởi độ trễ; tải một file lớn bị chi phối bởi băng thông. Vì vậy gộp yêu cầu, dùng lại kết nối và đặt nội dung gần người dùng thường hiệu quả hơn chỉ "mua mạng nhanh hơn".
+
+## Tóm tắt
+
+- Client hỏi, server đáp; đó là vai trò chứ không phải loại máy.
+- Từ URL đến trang: DNS, TCP, TLS, request HTTP, response, rồi trình duyệt dựng trang và tải thêm tài nguyên.
+- URL gồm giao thức, host, cổng, đường dẫn, query và fragment; fragment không gửi lên server.
+- Có nhiều loại server (tĩnh, ứng dụng, cơ sở dữ liệu, proxy, CDN) ghép thành một chuỗi.
+- Không tin client; phân biệt độ trễ với băng thông.

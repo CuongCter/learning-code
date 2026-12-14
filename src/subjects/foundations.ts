@@ -22,20 +22,6 @@ export const foundationOutlines = [
     ],
   }),
   outline({
-    id: "mang-http",
-    title: "Mạng và HTTP",
-    description: "Dữ liệu đi từ trình duyệt đến máy chủ như thế nào: IP, DNS, TCP, HTTP, HTTPS.",
-    icon: "NW",
-    color: "#1d4ed8",
-    kind: "foundation",
-    level: 1,
-    usedFor: ["Web", "Backend", "DevOps", "Bảo mật"],
-    stages: [
-      ["Nền mạng", "IP, cổng và DNS", "TCP và UDP", "Mô hình client và server"],
-      ["HTTP", "Request, response và status code", "Header và cookie", "HTTPS và chứng chỉ"],
-    ],
-  }),
-  outline({
     id: "api-rest",
     title: "API và REST",
     description: "Cách các chương trình nói chuyện với nhau qua mạng và thiết kế API dễ dùng.",

@@ -1,0 +1,112 @@
+HTTP gửi mọi thứ bằng chữ rõ: ai ngồi trên đường đi (quán cà phê, nhà mạng, một router bị chiếm) đọc và sửa được mật khẩu, cookie, nội dung trang. **HTTPS** là HTTP chạy trong một đường hầm mã hoá, giúp ba điều: bí mật, toàn vẹn, và biết chắc mình đang nói chuyện với đúng máy chủ.
+
+## Ba bảo đảm của HTTPS
+
+1. **Mã hoá**: người ngoài chặn được gói tin cũng không đọc ra nội dung.
+2. **Toàn vẹn**: nội dung không bị sửa trên đường đi mà không bị phát hiện.
+3. **Xác thực máy chủ**: bạn đang kết nối đến `example.com` thật, không phải kẻ giả mạo.
+
+HTTPS là HTTP cộng **TLS** (Transport Layer Security, tên cũ SSL). Cổng mặc định 443.
+
+## Hai kiểu mã hoá
+
+**Mã hoá đối xứng**: dùng **một khoá chung** để vừa mã hoá vừa giải mã. Rất nhanh, nhưng cả hai bên phải có cùng khoá, mà trao khoá qua mạng thì chính nó có thể bị chặn.
+
+**Mã hoá bất đối xứng**: mỗi bên có **cặp khoá**: khoá công khai (ai cũng biết) và khoá riêng (giữ bí mật). Cái gì mã hoá bằng khoá công khai thì chỉ khoá riêng giải được; cái gì **ký** bằng khoá riêng thì ai có khoá công khai cũng xác minh được. Chậm hơn nhiều nhưng giải quyết được bài toán trao khoá.
+
+TLS dùng bất đối xứng để **thoả thuận khoá chung một cách an toàn**, rồi dùng khoá chung đó mã hoá đối xứng toàn bộ phần dữ liệu còn lại.
+
+## Bắt tay TLS (đơn giản hoá)
+
+```text
+Client                                      Server
+  | -- ClientHello (phiên bản, thuật toán) -->  |
+  | <-- ServerHello + chứng chỉ -------------   |
+  |   kiểm tra chứng chỉ                        |
+  | -- trao đổi khoá (ECDHE) ----------------->  |
+  |   cả hai tính ra cùng một khoá phiên        |
+  | ===== dữ liệu mã hoá bằng khoá phiên =====  |
+```
+
+Khoá phiên **chỉ dùng cho kết nối này**, nên lộ khoá dài hạn về sau không giải mã được lưu lượng cũ (tính chất "forward secrecy"). TLS 1.3 rút gọn bắt tay còn một vòng đi về.
+
+## Chứng chỉ và chuỗi tin cậy
+
+Chỉ mã hoá chưa đủ: nếu kẻ tấn công ngồi giữa và tự bắt tay với bạn, bạn mã hoá rất tốt... cho chính hắn. Cần cách chứng minh "khoá công khai này thuộc về `example.com`".
+
+**Chứng chỉ số** là một tờ khai chứa tên miền, khoá công khai, thời hạn, được **ký** bởi một **tổ chức cấp chứng chỉ** (CA) đáng tin.
+
+```text
+Chứng chỉ gốc (CA gốc, có sẵn trong trình duyệt hoặc hệ điều hành)
+   ký cho: Chứng chỉ trung gian
+      ký cho: Chứng chỉ của example.com
+```
+
+Trình duyệt kiểm tra:
+
+- Chuỗi chữ ký dẫn về một CA gốc mà nó tin sẵn.
+- Tên miền trong chứng chỉ **khớp** địa chỉ bạn đang vào.
+- Chứng chỉ **còn hạn** và chưa bị thu hồi.
+
+Sai một điều là hiện cảnh báo đỏ ("Kết nối của bạn không riêng tư"). Đừng dạy người dùng bấm "tiếp tục vào trang" cho qua.
+
+## Lấy chứng chỉ cho trang của bạn
+
+**Let's Encrypt** cấp chứng chỉ **miễn phí và tự động** (giao thức ACME), hạn 90 ngày, gia hạn tự động bằng công cụ như `certbot` hoặc có sẵn trong nền tảng hosting.
+
+```bash
+sudo certbot --nginx -d example.com -d www.example.com
+sudo certbot renew --dry-run          # kiểm tra gia hạn tự động hoạt động
+```
+
+Hosting hiện đại (Vercel, Netlify, Cloudflare, Firebase Hosting) bật HTTPS sẵn. Với phát triển cục bộ, công cụ như `mkcert` tạo chứng chỉ tin cậy trên máy bạn.
+
+## Cấu hình HTTPS tốt
+
+- **Chuyển hướng mọi HTTP sang HTTPS** (301).
+- Bật **HSTS** để trình duyệt tự dùng HTTPS với trang của bạn:
+
+```http
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+```
+
+- Tránh **nội dung hỗn hợp** (mixed content): trang HTTPS mà tải ảnh hay script qua `http://` sẽ bị chặn hoặc cảnh báo.
+- Chỉ bật TLS 1.2 trở lên; tắt SSL, TLS 1.0 và 1.1.
+- Theo dõi **ngày hết hạn** chứng chỉ: hết hạn làm cả trang báo đỏ. Gia hạn tự động và có cảnh báo.
+
+Nhiều tính năng trình duyệt (định vị, camera, service worker, nhiều API mới) **chỉ chạy ở ngữ cảnh an toàn**: HTTPS hoặc `localhost`.
+
+## HTTPS không bảo vệ điều gì
+
+HTTPS chỉ bảo vệ **đường truyền**. Nó không:
+
+- Bảo vệ khỏi lỗi trong ứng dụng (SQL injection, XSS, phân quyền sai).
+- Chứng minh trang đó **đáng tin**: trang lừa đảo cũng có thể có ổ khoá hợp lệ cho tên miền của chính nó.
+- Giấu hết thông tin: người nghe vẫn thấy bạn kết nối đến **tên miền nào** và dung lượng bao nhiêu (nhưng không thấy đường dẫn hay nội dung).
+- Bảo vệ dữ liệu khi đã nằm trên máy chủ hoặc trong cơ sở dữ liệu.
+
+## Thử quan sát
+
+```bash
+curl -v https://example.com 2>&1 | grep -E "TLS|subject|issuer|expire"
+openssl s_client -connect example.com:443 -servername example.com </dev/null | openssl x509 -noout -dates -issuer -subject
+```
+
+Lệnh thứ hai in ra hạn dùng, tổ chức cấp và đối tượng của chứng chỉ. Trong trình duyệt, bấm ổ khoá cạnh thanh địa chỉ để xem chuỗi chứng chỉ.
+
+## Lỗi thường gặp
+
+- **Chứng chỉ hết hạn** vì không gia hạn tự động.
+- **Chứng chỉ không khớp tên miền** (quên thêm `www` hoặc tên miền phụ).
+- **Thiếu chứng chỉ trung gian** nên một số thiết bị không tin.
+- **Mixed content** làm hỏng giao diện.
+- **Tắt kiểm tra chứng chỉ** trong code (`verify=False`, `rejectUnauthorized: false`) rồi quên bật lại khi chạy thật: mất toàn bộ bảo đảm xác thực.
+- **Tưởng ổ khoá đồng nghĩa với an toàn**.
+
+## Tóm tắt
+
+- HTTPS là HTTP trong TLS: mã hoá, toàn vẹn, xác thực máy chủ.
+- TLS dùng mã hoá bất đối xứng để thoả thuận khoá, rồi mã hoá đối xứng cho dữ liệu.
+- Chứng chỉ do CA ký; trình duyệt kiểm tra chuỗi tin cậy, tên miền và hạn dùng.
+- Dùng Let's Encrypt tự động, chuyển hướng HTTP sang HTTPS, bật HSTS, tránh mixed content.
+- HTTPS chỉ bảo vệ đường truyền, không thay thế bảo mật ứng dụng.

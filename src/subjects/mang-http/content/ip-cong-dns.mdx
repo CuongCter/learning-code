@@ -1,0 +1,83 @@
+Khi bạn gõ `example.com` vào trình duyệt, trang hiện ra sau chưa đầy một giây. Phía sau là một chuỗi bước xác định **máy nào** cần nói chuyện. Bài này giải thích địa chỉ IP, cổng và DNS, ba thứ đầu tiên của mọi kết nối mạng.
+
+## Mạng là gì
+
+Mạng máy tính là các thiết bị nối với nhau để trao đổi dữ liệu. Mạng quanh nhà bạn là **mạng cục bộ** (LAN); hàng triệu mạng nối lại với nhau tạo thành **Internet**. Dữ liệu không đi nguyên khối mà được cắt thành những **gói tin** (packet) nhỏ, đi theo nhiều đường qua các **bộ định tuyến** (router) rồi ghép lại ở đích.
+
+## Địa chỉ IP
+
+Mỗi thiết bị trên mạng cần một địa chỉ để người khác tìm thấy, giống địa chỉ nhà.
+
+- **IPv4**: bốn số từ 0 đến 255, ví dụ `203.0.113.10`. Chỉ có khoảng 4,3 tỷ địa chỉ, không đủ cho mọi thiết bị.
+- **IPv6**: địa chỉ dài hơn, dạng `2001:db8::1`, có số lượng gần như vô hạn và đang dần phổ biến.
+
+| Loại | Ví dụ | Ý nghĩa |
+| --- | --- | --- |
+| **Công khai** | `203.0.113.10` | Duy nhất trên Internet, ai cũng đến được nếu tường lửa cho phép |
+| **Riêng tư** | `192.168.1.5`, `10.0.0.3` | Chỉ dùng trong mạng nội bộ; nhiều mạng dùng lại cùng dải |
+| **Loopback** | `127.0.0.1` (`localhost`) | Chính máy bạn |
+
+Các thiết bị trong nhà bạn dùng địa chỉ riêng. Router nhà mạng gán cho cả nhà một địa chỉ công khai và dùng **NAT** để dịch qua lại: nhiều thiết bị chia sẻ một IP công khai.
+
+Địa chỉ đi kèm ký hiệu CIDR như `192.168.1.0/24`, cho biết phần đầu nào là "tên mạng" và phần nào là "số thiết bị". `/24` nghĩa là 24 bit đầu cố định, nên mạng này chứa tối đa 254 thiết bị (`192.168.1.1` đến `192.168.1.254`).
+
+```bash
+ip addr                   # Linux: địa chỉ của máy (macOS: ifconfig; Windows: ipconfig)
+ping 8.8.8.8              # gửi gói thử và đo thời gian phản hồi
+traceroute example.com    # xem các chặng đường đi (Windows: tracert)
+```
+
+## Cổng (port)
+
+Một máy chạy nhiều chương trình cùng lúc, mà chỉ có một IP. **Cổng** là con số từ 0 đến 65535 phân biệt chương trình nào trên máy sẽ nhận dữ liệu, giống số phòng trong một toà nhà có một địa chỉ. Địa chỉ đầy đủ của một dịch vụ là **IP cộng cổng**, ví dụ `203.0.113.10:443`.
+
+| Cổng | Dịch vụ |
+| --- | --- |
+| 22 | SSH |
+| 53 | DNS |
+| 80 | HTTP |
+| 443 | HTTPS |
+| 5432 | PostgreSQL |
+| 3306 | MySQL |
+| 3000, 5173, 8080 | Cổng hay dùng khi phát triển web |
+
+Hai chương trình không thể cùng nghe một cổng trên cùng một máy. Đó là lý do bạn gặp lỗi "port already in use" khi chạy hai server cùng cổng.
+
+## DNS: danh bạ của Internet
+
+Con người nhớ tên (`example.com`), máy tính cần số (IP). **DNS** (Domain Name System) chuyển tên miền thành địa chỉ IP. Khi trình duyệt cần `www.example.com`:
+
+1. Kiểm tra bộ nhớ đệm của trình duyệt và hệ điều hành.
+2. Hỏi **bộ phân giải** (resolver) của nhà mạng hoặc dịch vụ như `8.8.8.8`.
+3. Nếu chưa biết, resolver hỏi lần lượt máy chủ gốc, máy chủ của đuôi `.com`, rồi **máy chủ có thẩm quyền** của `example.com`, nơi giữ câu trả lời thật.
+4. Kết quả được lưu đệm theo thời gian **TTL** để lần sau nhanh hơn.
+
+```bash
+nslookup example.com          # hoặc: dig example.com
+dig example.com A +short      # chỉ in địa chỉ IPv4
+dig example.com MX            # máy chủ nhận thư
+```
+
+| Bản ghi | Nội dung |
+| --- | --- |
+| **A** | Tên miền trỏ tới địa chỉ IPv4 |
+| **AAAA** | Tên miền trỏ tới địa chỉ IPv6 |
+| **CNAME** | Bí danh, trỏ sang một tên miền khác |
+| **MX** | Máy chủ nhận email của tên miền |
+| **TXT** | Văn bản tuỳ ý, hay dùng để xác minh quyền sở hữu |
+
+Khi đổi bản ghi, thay đổi lan truyền chậm vì bộ nhớ đệm: đó là lý do "đã đổi DNS nhưng vẫn vào trang cũ" và lời khuyên hạ TTL trước khi chuyển máy chủ. Tệp `hosts` trên máy (`/etc/hosts`) cho phép gán tên với IP cục bộ và được kiểm tra trước DNS; thường dùng để thử nghiệm.
+
+## Chẩn đoán
+
+- **Mở được IP nhưng không mở được tên miền**: lỗi DNS.
+- **Không `ping` được cả IP**: lỗi đường mạng hoặc máy đích chặn ping.
+- **Tên miền mở được nhưng báo "connection refused"**: IP đúng nhưng chương trình không nghe ở cổng đó.
+- **Chỉ một số người truy cập được sau khi đổi DNS**: bộ nhớ đệm chưa hết hạn.
+
+## Tóm tắt
+
+- Dữ liệu đi qua mạng dưới dạng gói tin; mỗi thiết bị có địa chỉ IP (IPv4 hoặc IPv6), công khai hoặc riêng tư.
+- Cổng phân biệt chương trình trên cùng một máy; HTTP dùng 80, HTTPS 443, SSH 22.
+- DNS đổi tên miền thành IP qua chuỗi truy vấn có bộ nhớ đệm; các bản ghi A, AAAA, CNAME, MX, TXT.
+- `ping`, `traceroute`, `dig` giúp xác định lỗi nằm ở DNS, đường mạng hay dịch vụ.

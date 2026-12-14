@@ -1,0 +1,82 @@
+IP đưa gói tin đến đúng máy, nhưng không bảo đảm gói đến đủ, đúng thứ tự, hay không bị lặp. Các **giao thức tầng giao vận** như TCP và UDP bổ sung phần còn thiếu đó, và HTTP chạy ngay trên TCP. Hiểu chúng giải thích vì sao có những độ trễ và lỗi kỳ lạ khi làm web.
+
+## Mô hình phân tầng
+
+Mạng được chia thành các tầng; mỗi tầng chỉ làm một việc và dựa vào tầng dưới.
+
+| Tầng | Việc làm | Ví dụ |
+| --- | --- | --- |
+| Ứng dụng | Ngôn ngữ giữa hai chương trình | HTTP, DNS, SSH, SMTP |
+| Giao vận | Chuyển dữ liệu giữa hai tiến trình (có cổng) | TCP, UDP |
+| Mạng | Đưa gói đến đúng máy qua nhiều chặng | IP |
+| Liên kết | Truyền trên một đoạn mạng cụ thể | Ethernet, Wi-Fi |
+
+Khi gửi, dữ liệu đi **xuống** qua các tầng, mỗi tầng thêm phần đầu (header) của mình; khi nhận thì đi **lên** và bóc dần. Nhờ phân tầng, HTTP không cần biết bạn dùng Wi-Fi hay cáp.
+
+## TCP: đáng tin cậy
+
+TCP tạo một **kết nối** giữa hai bên và bảo đảm dữ liệu:
+
+- **Đầy đủ**: mất gói thì gửi lại.
+- **Đúng thứ tự**: gói đánh số, bên nhận sắp xếp lại.
+- **Không trùng lặp**.
+- **Điều tiết tốc độ**: không gửi nhanh hơn khả năng của bên nhận hay mạng.
+
+### Bắt tay ba bước
+
+```text
+Client                    Server
+  | ---- SYN ---------->   |   "Tôi muốn kết nối"
+  | <--- SYN-ACK -------   |   "Đồng ý, bạn sẵn sàng chưa?"
+  | ---- ACK ---------->   |   "Sẵn sàng"
+  |   ... trao đổi dữ liệu ...
+  | ---- FIN ---------->   |   kết thúc kết nối
+```
+
+Bắt tay tốn **một vòng đi và về** trước khi gửi byte đầu tiên. Nếu máy chủ ở xa 100 ms, riêng bắt tay đã mất khoảng 100 ms. Đây là lý do tái sử dụng kết nối (keep-alive) và đặt máy chủ gần người dùng làm trang nhanh hơn rõ rệt.
+
+## UDP: nhanh, không bảo đảm
+
+UDP chỉ gửi từng gói rời mà **không** thiết lập kết nối, không gửi lại, không sắp xếp. Đổi lại, nó nhẹ và độ trễ thấp.
+
+| | TCP | UDP |
+| --- | --- | --- |
+| Kết nối | Có, bắt tay ba bước | Không |
+| Bảo đảm đến đủ, đúng thứ tự | Có | Không |
+| Độ trễ | Cao hơn | Thấp |
+| Dùng cho | Web, email, truyền file, SSH | Gọi video, game trực tuyến, phát trực tiếp, DNS |
+
+Nguyên tắc: nếu **mất một gói còn tệ hơn đến muộn** (tải file, trang web, giao dịch) thì dùng TCP. Nếu **đến muộn tệ hơn mất** (khung hình cuộc gọi đã qua, vị trí nhân vật game) thì dùng UDP và để ứng dụng tự xử lý mất gói.
+
+HTTP/3 (nền là QUIC) chạy trên UDP nhưng tự thêm độ tin cậy ở tầng trên, nhằm giảm độ trễ thiết lập kết nối và tránh nghẽn khi một gói bị mất.
+
+## Quan sát kết nối
+
+```bash
+ss -tn                       # liệt kê kết nối TCP đang có
+ss -ltnp                     # các cổng TCP đang nghe và tiến trình sở hữu
+curl -v https://example.com  # xem từng bước kết nối, bắt tay TLS và request
+```
+
+Các trạng thái thường thấy: `LISTEN` (đang chờ), `ESTABLISHED` (đã kết nối), `TIME_WAIT` (vừa đóng, đợi một lúc). Một máy chủ bận có thể có hàng nghìn kết nối `TIME_WAIT`, đó là bình thường.
+
+## Timeout và lỗi kết nối
+
+Các lỗi phổ biến khi gọi mạng có nguồn gốc ở tầng này:
+
+- **Connection refused**: máy đích nhận được yêu cầu nhưng không có chương trình nào nghe cổng đó.
+- **Connection timed out**: không thấy phản hồi; thường do tường lửa chặn, máy tắt hoặc mạng đứt.
+- **Connection reset**: bên kia đóng kết nối đột ngột.
+
+Mã nguồn tốt luôn đặt **timeout** và có chiến lược **thử lại** (với khoảng chờ tăng dần) cho các lỗi tạm thời, vì mạng không bao giờ hoàn hảo.
+
+## Vì sao cần biết
+
+Khi trang chậm, câu hỏi đầu tiên là chậm ở **bắt tay kết nối**, **chờ máy chủ xử lý**, hay **tải dữ liệu**? Tab Network của trình duyệt chia từng yêu cầu thành các pha này. Việc tối ưu cũng đi theo: giảm số kết nối, dùng lại kết nối, đặt nội dung gần người dùng (CDN), nén dữ liệu.
+
+## Tóm tắt
+
+- Mạng chia tầng; giao vận (TCP, UDP) nằm trên IP và dưới HTTP.
+- TCP đáng tin cậy nhờ bắt tay ba bước, đánh số gói, gửi lại, điều tiết; đổi lại có độ trễ thiết lập.
+- UDP nhẹ và nhanh nhưng không bảo đảm; hợp với gọi video, game, DNS.
+- Connection refused, timed out, reset có ý nghĩa khác nhau; luôn đặt timeout và thử lại có kiểm soát.
