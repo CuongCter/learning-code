@@ -1,0 +1,146 @@
+Flexbox là công cụ bố cục **một chiều**: xếp các phần tử thành một hàng hoặc một cột, rồi phân phối khoảng trống giữa chúng. Thanh menu, hàng nút, thẻ có ảnh bên cạnh chữ, căn giữa theo cả hai chiều đều là việc của Flexbox.
+
+## Bật Flexbox
+
+```css
+.hang {
+  display: flex;
+}
+```
+
+Phần tử có `display: flex` trở thành **flex container**; con trực tiếp của nó là **flex item**. Mặc định các item xếp thành hàng ngang, cao bằng nhau.
+
+<Demo
+  height={90}
+  html={`<style>
+.hang{display:flex;gap:8px}
+.hang div{padding:12px 18px;background:#dbeafe;border:1px solid #2563eb}
+</style>
+<div class="hang"><div>Một</div><div>Hai</div><div>Ba</div></div>`}
+/>
+
+## Hai trục
+
+Flexbox có **trục chính** (main axis) và **trục phụ** (cross axis). Mặc định trục chính nằm ngang.
+
+```css
+.hang {
+  display: flex;
+  flex-direction: row;    /* mặc định: trục chính ngang */
+  /* flex-direction: column;  trục chính dọc */
+}
+```
+
+Từ đây, nhớ hai thuộc tính:
+
+- `justify-content`: căn theo **trục chính**.
+- `align-items`: căn theo **trục phụ**.
+
+```css
+.thanh {
+  display: flex;
+  justify-content: space-between; /* dàn đều, hai đầu sát mép */
+  align-items: center;            /* giữa theo chiều dọc */
+  gap: 1rem;
+}
+```
+
+Các giá trị `justify-content` thường dùng: `flex-start`, `center`, `flex-end`, `space-between`, `space-around`, `space-evenly`.
+
+<Demo
+  height={150}
+  html={`<style>
+.thanh{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:10px 14px;background:#0f172a;color:#fff;border-radius:8px}
+.thanh nav{display:flex;gap:14px}
+</style>
+<div class="thanh"><strong>Góc học tập</strong><nav><span>Môn học</span><span>Lộ trình</span><span>Ôn tập</span></nav></div>`}
+  caption="Thanh điều hướng: logo bên trái, menu bên phải"
+/>
+
+## Căn giữa hoàn hảo
+
+Việc từng là cơn ác mộng giờ chỉ cần ba dòng:
+
+```css
+.trung-tam {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 12rem;
+}
+```
+
+## Khoảng cách: dùng gap
+
+`gap` đặt khoảng trống **giữa** các item, không cộng thêm ở hai đầu như margin. Hãy dùng nó thay cho margin của từng item.
+
+## Co dãn: flex-grow, flex-shrink, flex-basis
+
+Mỗi item quyết định cách chiếm chỗ bằng thuộc tính viết tắt `flex`:
+
+```css
+.item {
+  flex: 1;         /* chia đều phần trống với các item cùng flex: 1 */
+}
+.co-dinh {
+  flex: 0 0 200px; /* không co, không giãn, rộng đúng 200px */
+}
+```
+
+`flex: grow shrink basis`:
+
+- `flex-basis`: kích thước ban đầu.
+- `flex-grow`: tỉ lệ nhận thêm chỗ trống khi còn dư.
+- `flex-shrink`: tỉ lệ bị co khi thiếu chỗ.
+
+<Demo
+  height={100}
+  html={`<style>
+.bo{display:flex;gap:8px}
+.bo div{padding:10px;border:1px solid #15803d;background:#dcfce7}
+.bo .rong{flex:1}
+.bo .co-dinh{flex:0 0 90px}
+</style>
+<div class="bo"><div class="co-dinh">90px</div><div class="rong">Phần còn lại (flex: 1)</div></div>`}
+  caption="Một cột cố định, một cột co giãn: bố cục sidebar kinh điển"
+/>
+
+## Xuống dòng
+
+Mặc định các item bị ép vào một hàng và co lại. Cho phép xuống dòng:
+
+```css
+.luoi-the {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.luoi-the > * {
+  flex: 1 1 14rem; /* mỗi thẻ ít nhất 14rem, giãn để lấp đầy hàng */
+}
+```
+
+Đoạn trên tạo lưới thẻ tự xuống dòng theo độ rộng màn hình mà không cần media query.
+
+## Đổi thứ tự và căn riêng
+
+```css
+.item-dac-biet { align-self: flex-end; } /* một item tự căn khác nhóm */
+.dau-tien { order: -1; }                 /* chỉ đổi thứ tự hiển thị */
+```
+
+Cẩn thận với `order`: thứ tự Tab và thứ tự đọc của trình đọc màn hình vẫn theo HTML. Đừng dùng nó để đổi nội dung quan trọng.
+
+## Lỗi thường gặp
+
+- **Áp `justify-content` lên item thay vì container**: thuộc tính này đặt trên phần tử có `display: flex`.
+- **Nhầm trục khi đổi `flex-direction: column`**: lúc đó `justify-content` căn theo chiều **dọc**, `align-items` theo chiều **ngang**.
+- **Item chứa chữ dài không co được**: thêm `min-width: 0` cho item để cho phép co dưới độ rộng nội dung.
+- **Dùng Flexbox cho lưới hai chiều phức tạp**: dùng Grid (bài sau).
+
+## Tóm tắt
+
+- `display: flex` bật bố cục một chiều; con trực tiếp là item.
+- `justify-content` căn theo trục chính, `align-items` theo trục phụ.
+- `gap` cho khoảng cách; `flex: 1` để chia đều chỗ trống.
+- `flex-wrap: wrap` cho phép xuống dòng, kết hợp `flex-basis` tạo lưới tự thích ứng.

@@ -1,0 +1,140 @@
+Với trình duyệt, **mọi phần tử đều là một hình chữ nhật**, kể cả khi bạn thấy nó tròn hay lệch. Hiểu hình chữ nhật đó được tính kích thước thế nào là chìa khoá để canh bố cục không bị lệch vài pixel.
+
+## Bốn lớp của hộp
+
+Từ trong ra ngoài:
+
+1. **Content**: nội dung (chữ, ảnh).
+2. **Padding**: khoảng đệm giữa nội dung và viền, nằm **bên trong** nền.
+3. **Border**: viền.
+4. **Margin**: khoảng cách tới phần tử khác, nằm **bên ngoài**, luôn trong suốt.
+
+```css
+.the {
+  width: 240px;
+  padding: 16px;
+  border: 2px solid #1d4ed8;
+  margin: 24px;
+  background: #dbeafe;
+}
+```
+
+<Demo
+  height={200}
+  html={`<style>
+.the{width:240px;padding:16px;border:2px solid #1d4ed8;margin:12px;background:#dbeafe}
+</style>
+<div class="the">Padding nằm trong nền xanh, margin là vùng trắng quanh nó.</div>`}
+/>
+
+## Viết tắt margin và padding
+
+```css
+padding: 16px;              /* cả 4 cạnh */
+padding: 8px 16px;          /* trên-dưới 8, trái-phải 16 */
+padding: 8px 16px 24px;     /* trên 8, trái-phải 16, dưới 24 */
+padding: 8px 16px 24px 4px; /* trên, phải, dưới, trái: theo chiều kim đồng hồ */
+```
+
+Muốn chỉ một cạnh: `margin-top`, `padding-left`, v.v. Với layout hiện đại, bạn sẽ gặp các thuộc tính logic như `margin-inline` (trái và phải) và `padding-block` (trên và dưới), chúng đúng cả với ngôn ngữ viết từ phải sang trái.
+
+## box-sizing: vì sao chiều rộng "sai"
+
+Mặc định (`content-box`), `width` chỉ là chiều rộng của **content**. Padding và border cộng thêm bên ngoài:
+
+```css
+.a {
+  width: 200px;
+  padding: 20px;
+  border: 5px solid;
+  /* chiều rộng thật: 200 + 20*2 + 5*2 = 250px */
+}
+```
+
+Điều này gây bực mình: bạn đặt hai cột `width: 50%` rồi thêm padding thì chúng tràn dòng. Cách khắc phục chuẩn của cả ngành:
+
+```css
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+```
+
+Với `border-box`, `width` đã **bao gồm** padding và border. Hộp `width: 200px` luôn rộng đúng 200px. Hãy dán đoạn trên vào đầu mọi file CSS.
+
+<Demo
+  height={150}
+  html={`<style>
+div{width:200px;padding:20px;border:5px solid #b45309;background:#fef3c7;margin-bottom:8px}
+.b{box-sizing:border-box}
+</style>
+<div>content-box: rộng 250px</div>
+<div class="b">border-box: rộng 200px</div>`}
+/>
+
+## Margin gộp (margin collapse)
+
+Margin **trên và dưới** của hai khối liền nhau không cộng mà **gộp lại**, lấy giá trị lớn hơn:
+
+```css
+.a { margin-bottom: 30px; }
+.b { margin-top: 20px; }
+/* khoảng cách giữa a và b là 30px, không phải 50px */
+```
+
+Margin trái và phải không gộp. Quy tắc này khiến việc dùng một chiều margin (ví dụ chỉ `margin-bottom`) cho khoảng cách dọc là thói quen tốt, hoặc dùng `gap` với flex và grid (xem các bài sau).
+
+## Đơn vị
+
+| Đơn vị | Nghĩa | Khi nào dùng |
+| --- | --- | --- |
+| `px` | Điểm ảnh CSS | Viền, bóng, chi tiết nhỏ |
+| `rem` | Bội của cỡ chữ gốc (thường 16px) | Cỡ chữ, khoảng cách: tôn trọng cài đặt cỡ chữ của người dùng |
+| `em` | Bội của cỡ chữ phần tử hiện tại | Khoảng đệm co giãn theo chữ của chính nút |
+| `%` | Tỉ lệ so với phần tử cha | Chiều rộng linh hoạt |
+| `vw`, `vh` | 1% chiều rộng hoặc cao khung nhìn | Phần tử phủ kín màn hình |
+| `ch` | Độ rộng ký tự "0" | Giới hạn độ dài dòng chữ |
+
+Gợi ý thực tế: dùng `rem` cho cỡ chữ và khoảng cách, `px` cho viền, `ch` để giới hạn dòng chữ (`max-width: 65ch`).
+
+## Hiển thị: khối và nội tuyến
+
+Thuộc tính `display` quyết định hộp ứng xử thế nào:
+
+- `block`: chiếm cả dòng, nhận `width`, `height`, margin dọc.
+- `inline`: nằm trong dòng chữ, **bỏ qua** `width`, `height` và margin dọc.
+- `inline-block`: nằm trong dòng nhưng nhận kích thước như khối.
+- `none`: ẩn hoàn toàn, không chiếm chỗ.
+
+```css
+a.nut {
+  display: inline-block; /* a mặc định là inline, không nhận padding dọc đúng */
+  padding: 8px 16px;
+}
+```
+
+## Tràn nội dung
+
+Khi nội dung lớn hơn hộp, thuộc tính `overflow` quyết định điều gì xảy ra: `visible` (mặc định, tràn ra ngoài), `hidden` (cắt), `auto` (hiện thanh cuộn khi cần).
+
+```css
+.hop-cuon {
+  max-height: 10rem;
+  overflow: auto;
+}
+```
+
+## Lỗi thường gặp
+
+- **Hai cột 50% vẫn xuống dòng**: quên `box-sizing: border-box`.
+- **Đặt `width` hoặc `margin` dọc cho thẻ inline** rồi không thấy tác dụng.
+- **Khoảng cách lúc nhiều lúc ít**: margin gộp.
+- **Đặt chiều cao cố định cho khối chứa chữ**: người dùng phóng to cỡ chữ thì chữ tràn ra ngoài. Hãy dùng `min-height`.
+
+## Tóm tắt
+
+- Mọi phần tử là hộp gồm content, padding, border, margin.
+- Luôn đặt `box-sizing: border-box` ở đầu file CSS.
+- Margin dọc có thể gộp; margin ngang thì không.
+- Dùng `rem` cho chữ và khoảng cách, `max-width` bằng `ch` cho dòng chữ.

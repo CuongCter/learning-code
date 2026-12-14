@@ -1,5 +1,6 @@
 import type { CareerPath, SubjectKind, SubjectManifest } from "./types.ts";
 import { typescript } from "../subjects/typescript/manifest.ts";
+import { webCoBan } from "../subjects/web-co-ban/manifest.ts";
 import { languageOutlines } from "../subjects/languages.ts";
 import { foundationOutlines } from "../subjects/foundations.ts";
 import { techOutlines } from "../subjects/techs.ts";
@@ -12,6 +13,7 @@ import { careerPaths } from "../paths/paths.ts";
  */
 const subjects: SubjectManifest[] = [
   typescript,
+  webCoBan,
   ...languageOutlines,
   ...foundationOutlines,
   ...techOutlines,

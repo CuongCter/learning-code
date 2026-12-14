@@ -1,0 +1,133 @@
+Form là cách duy nhất trang web thu thập thông tin có cấu trúc từ người dùng: đăng nhập, tìm kiếm, đặt hàng. HTML cung cấp sẵn rất nhiều thứ, kể cả kiểm tra dữ liệu, mà bạn chưa cần viết dòng JavaScript nào.
+
+## Một form tối thiểu
+
+```html
+<form action="/dang-ky" method="post">
+  <label for="ten">Họ tên</label>
+  <input id="ten" name="ten" type="text" required />
+
+  <label for="email">Email</label>
+  <input id="email" name="email" type="email" required />
+
+  <button type="submit">Đăng ký</button>
+</form>
+```
+
+- `action`: địa chỉ nhận dữ liệu. `method`: `get` (đưa dữ liệu lên URL, hợp cho tìm kiếm) hoặc `post` (gửi trong thân request, hợp cho đăng ký, đăng nhập).
+- `name` của mỗi ô là **khoá** khi gửi đi: dữ liệu thành `ten=Lan&email=lan%40example.com`. Thiếu `name`, ô đó không được gửi.
+- `id` dùng để nối nhãn với ô nhập qua `for`.
+
+## Nhãn là bắt buộc
+
+Mỗi ô nhập cần một `<label>`. Nhãn có hai tác dụng: trình đọc màn hình đọc được ô này là gì, và bấm vào nhãn sẽ đưa focus vào ô, vùng bấm trên điện thoại rộng hơn rất nhiều.
+
+Hai cách nối nhãn với ô:
+
+```html
+<!-- Cách 1: for và id -->
+<label for="sdt">Số điện thoại</label>
+<input id="sdt" name="sdt" type="tel" />
+
+<!-- Cách 2: bọc ngoài -->
+<label>
+  Số điện thoại
+  <input name="sdt" type="tel" />
+</label>
+```
+
+`placeholder` **không thay thế** nhãn: nó biến mất khi gõ và thường có màu nhạt khó đọc.
+
+<Demo
+  height={150}
+  html={`<style>label{display:block;margin-top:8px;font-weight:600}input{padding:6px 8px;font:inherit}</style>
+<form><label for="ten">Họ tên</label><input id="ten" name="ten" type="text" required><label for="email">Email</label><input id="email" name="email" type="email" required></form>`}
+  caption="Bấm vào chữ “Họ tên”, con trỏ nhảy vào ô"
+/>
+
+## Các loại ô nhập
+
+Thuộc tính `type` quyết định giao diện và cả bàn phím hiện ra trên điện thoại:
+
+| `type` | Dùng cho |
+| --- | --- |
+| `text` | Chữ thường |
+| `email` | Email: kiểm tra có `@`, bàn phím có phím `@` |
+| `password` | Mật khẩu, ẩn ký tự |
+| `number` | Số, có nút tăng giảm |
+| `tel` | Số điện thoại, bàn phím số |
+| `date` | Chọn ngày |
+| `checkbox` | Chọn nhiều |
+| `radio` | Chọn một trong nhóm |
+| `search`, `url`, `file`, `range`, `color` | Tìm kiếm, địa chỉ, tải file, thanh trượt, chọn màu |
+
+Các phần tử khác: `<textarea>` cho văn bản nhiều dòng, `<select>` cho danh sách thả xuống.
+
+```html
+<label for="cap">Cấp độ</label>
+<select id="cap" name="cap">
+  <option value="">Chọn một</option>
+  <option value="moi">Mới bắt đầu</option>
+  <option value="kha">Đã biết cơ bản</option>
+</select>
+
+<label for="gop-y">Góp ý</label>
+<textarea id="gop-y" name="gop-y" rows="4"></textarea>
+```
+
+## Nhóm lựa chọn
+
+Radio cùng `name` thì chỉ chọn được một. Bọc nhóm trong `fieldset` với `legend` để trình đọc màn hình đọc được câu hỏi chung:
+
+```html
+<fieldset>
+  <legend>Bạn học vào lúc nào?</legend>
+  <label><input type="radio" name="gio" value="sang" /> Buổi sáng</label>
+  <label><input type="radio" name="gio" value="toi" /> Buổi tối</label>
+</fieldset>
+```
+
+<Demo
+  height={130}
+  html={`<fieldset><legend>Bạn học vào lúc nào?</legend><label><input type="radio" name="gio" value="sang"> Buổi sáng</label><br><label><input type="radio" name="gio" value="toi"> Buổi tối</label></fieldset>`}
+/>
+
+## Kiểm tra dữ liệu có sẵn
+
+Thuộc tính kiểm tra gắn thẳng vào HTML, trình duyệt chặn gửi và hiện thông báo:
+
+```html
+<input name="tuoi" type="number" min="6" max="100" required />
+<input name="ma" pattern="[A-Z]{3}[0-9]{3}" title="3 chữ hoa rồi 3 chữ số" />
+<input name="tai-khoan" minlength="4" maxlength="20" required />
+```
+
+- `required`: bắt buộc nhập.
+- `min`, `max`, `minlength`, `maxlength`: giới hạn.
+- `pattern`: biểu thức chính quy mà giá trị phải khớp.
+
+Đây chỉ là kiểm tra **ở trình duyệt, để người dùng tiện**. Kẻ xấu có thể bỏ qua nó hoàn toàn bằng cách gửi request tay. Máy chủ **luôn** phải kiểm tra lại.
+
+## Gợi ý điền sẵn
+
+`autocomplete` giúp trình duyệt điền tên, email, địa chỉ nhanh. Dùng giá trị chuẩn:
+
+```html
+<input name="email" type="email" autocomplete="email" />
+<input name="mat-khau-moi" type="password" autocomplete="new-password" />
+```
+
+## Lỗi thường gặp
+
+- **Thiếu `name`**: ô nhập hiển thị bình thường nhưng dữ liệu không được gửi.
+- **Dùng `placeholder` thay `label`**.
+- **Nút trong form không ghi `type`**: mặc định là `submit`, bấm nhầm sẽ gửi form. Nút không gửi hãy ghi `type="button"`.
+- **Chỉ kiểm tra ở trình duyệt**, máy chủ không kiểm tra.
+- **Dùng `type="text"` cho mọi thứ**: mất bàn phím phù hợp và kiểm tra miễn phí.
+
+## Tóm tắt
+
+- `form` có `action` và `method`; mỗi ô cần `name` để được gửi.
+- Mỗi ô có `label` nối bằng `for` và `id`.
+- Chọn `type` đúng để có bàn phím và kiểm tra phù hợp.
+- `required`, `min`, `max`, `pattern` là kiểm tra tiện lợi, **không thay** kiểm tra ở máy chủ.

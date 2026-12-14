@@ -50,20 +50,6 @@ export const foundationOutlines = [
     ],
   }),
   outline({
-    id: "web-co-ban",
-    title: "HTML và CSS",
-    description: "Cấu trúc và giao diện của trang web. Điểm bắt đầu cho mọi người làm web.",
-    icon: "HC",
-    color: "#b45309",
-    kind: "foundation",
-    level: 1,
-    usedFor: ["Web", "Frontend"],
-    stages: [
-      ["HTML", "Thẻ và cấu trúc trang", "Form và nhập liệu", "Ngữ nghĩa và khả năng tiếp cận"],
-      ["CSS", "Selector và box model", "Flexbox", "Grid", "Responsive"],
-    ],
-  }),
-  outline({
     id: "mang-http",
     title: "Mạng và HTTP",
     description: "Dữ liệu đi từ trình duyệt đến máy chủ như thế nào: IP, DNS, TCP, HTTP, HTTPS.",

@@ -1,0 +1,156 @@
+Người dùng mở trang của bạn trên điện thoại 360px, máy tính bảng, laptop và cả màn hình 4K. **Thiết kế đáp ứng** (responsive) nghĩa là một bộ HTML và CSS duy nhất tự thích nghi với tất cả.
+
+## Bước một: thẻ viewport
+
+Không có dòng này trong `<head>`, điện thoại coi trang rộng 980px rồi thu nhỏ lại, chữ bé tí:
+
+```html
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+```
+
+## Triết lý mobile-first
+
+Viết CSS cho **màn hình nhỏ trước**, rồi thêm quy tắc cho màn hình lớn bằng media query. Lý do: điện thoại là thiết bị phổ biến, bố cục một cột đơn giản hơn, và CSS cho màn hình lớn chỉ là phần "thêm vào".
+
+```css
+/* Mặc định: điện thoại, một cột */
+.noi-dung {
+  display: grid;
+  gap: 1rem;
+}
+
+/* Từ 48rem (~768px) trở lên: hai cột */
+@media (min-width: 48rem) {
+  .noi-dung {
+    grid-template-columns: 2fr 1fr;
+  }
+}
+```
+
+Viết breakpoint bằng `rem` hoặc `em` để tôn trọng cỡ chữ người dùng.
+
+Các mốc phổ biến chỉ để tham khảo: 40rem (điện thoại ngang), 48rem (máy tính bảng), 64rem (laptop), 80rem (màn hình lớn). **Đặt mốc ở nơi nội dung vỡ**, không theo tên thiết bị: kéo hẹp cửa sổ, chỗ nào xấu thì đặt breakpoint ở đó.
+
+<Demo
+  height={170}
+  html={`<style>
+.bo{display:grid;gap:8px}
+.bo div{padding:14px;background:#e0f2fe;border:1px solid #0369a1}
+@media (min-width:480px){.bo{grid-template-columns:2fr 1fr}}
+</style>
+<div class="bo"><div>Nội dung chính</div><div>Cột phụ</div></div>`}
+  caption="Cửa sổ rộng trên 480px: hai cột; hẹp hơn: xếp chồng"
+/>
+
+## Ảnh và video co theo khung
+
+```css
+img,
+video {
+  max-width: 100%;
+  height: auto;
+}
+```
+
+Khối này đảm bảo ảnh không bao giờ tràn ra ngoài cha. Với tỉ lệ cố định (video 16:9, ảnh bìa vuông) dùng `aspect-ratio`:
+
+```css
+.video {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  object-fit: cover; /* cắt ảnh cho vừa khung, không méo */
+}
+```
+
+Để trình duyệt tải ảnh phù hợp kích thước màn hình, dùng `srcset`:
+
+```html
+<img
+  src="anh-800.jpg"
+  srcset="anh-400.jpg 400w, anh-800.jpg 800w, anh-1600.jpg 1600w"
+  sizes="(min-width: 48rem) 50vw, 100vw"
+  alt="Lớp học lập trình"
+/>
+```
+
+## Chữ và khoảng cách co giãn
+
+Dùng `clamp(nhỏ nhất, ưa thích, lớn nhất)` để cỡ chữ mượt theo màn hình, khỏi cần nhiều breakpoint:
+
+```css
+h1 {
+  font-size: clamp(1.75rem, 1.2rem + 2.5vw, 3rem);
+}
+.khung {
+  padding: clamp(1rem, 4vw, 3rem);
+}
+```
+
+## Điều hướng trên màn hình nhỏ
+
+Thanh menu ngang vừa trên laptop sẽ không vừa trên điện thoại. Cách đơn giản không cần JavaScript: cho phép xuống dòng.
+
+```css
+.menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+```
+
+Menu "hamburger" cần JavaScript để mở đóng và phải làm đúng cho bàn phím và trình đọc màn hình; chỉ dùng khi thật sự có quá nhiều mục.
+
+## Vùng bấm đủ lớn
+
+Ngón tay to hơn con trỏ chuột. Nút và liên kết cần vùng bấm tối thiểu khoảng **44 x 44px**, và có khoảng cách giữa chúng:
+
+```css
+.nut {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+}
+```
+
+## Hover không có trên cảm ứng
+
+Điện thoại không có "rê chuột". Đừng giấu thông tin quan trọng sau `:hover`. Bọc hiệu ứng thuần trang trí trong điều kiện thiết bị:
+
+```css
+@media (hover: hover) {
+  .the:hover { transform: translateY(-2px); }
+}
+```
+
+## Truy vấn khác ngoài chiều rộng
+
+Media query còn đọc được sở thích của người dùng:
+
+```css
+@media (prefers-color-scheme: dark) { /* chế độ tối */ }
+@media (prefers-reduced-motion: reduce) { /* người dùng muốn bớt chuyển động */ }
+@media print { /* khi in */ }
+```
+
+Tôn trọng `prefers-reduced-motion` là một phần của khả năng tiếp cận: người dễ say hay rối loạn tiền đình sẽ cảm ơn bạn.
+
+## Cách thử
+
+1. Mở DevTools, bật chế độ thiết bị (Ctrl+Shift+M ở Chrome), chọn vài kích thước.
+2. Kéo hẹp cửa sổ xuống 320px và xem có thanh cuộn ngang không.
+3. Phóng to chữ trình duyệt lên 200%.
+4. Thử xoay ngang điện thoại.
+
+## Lỗi thường gặp
+
+- **Thiếu thẻ viewport**: media query không hoạt động như mong đợi trên điện thoại.
+- **Chiều rộng cố định bằng px** cho khối chính: tràn khi màn hình hẹp. Dùng `max-width` và `%`.
+- **Giấu thông tin sau hover**.
+- **Chỉ thử ở vài kích thước thiết bị** thay vì kéo liên tục để thấy chỗ vỡ.
+- **Dùng `max-width` làm breakpoint (desktop-first)** rồi chồng nhiều lớp ghi đè.
+
+## Tóm tắt
+
+- Luôn có thẻ viewport.
+- Viết mobile-first, thêm `min-width` media query cho màn hình lớn.
+- Ảnh `max-width: 100%`, cỡ chữ dùng `clamp`, vùng bấm tối thiểu 44px.
+- Tôn trọng cài đặt của người dùng: `prefers-color-scheme`, `prefers-reduced-motion`.

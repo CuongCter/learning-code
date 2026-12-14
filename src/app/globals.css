@@ -226,3 +226,25 @@ body {
   font-size: 0.8rem;
   color: var(--muted);
 }
+
+/* Khung minh hoạ kết quả HTML/CSS trong bài học */
+.lesson .demo {
+  margin-block: 1.4em;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.lesson .demo iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: #fff;
+}
+.lesson .demo figcaption {
+  padding: 0.35rem 0.8rem;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-be-vietnam), system-ui, sans-serif;
+  font-size: 0.8rem;
+  color: var(--muted);
+}

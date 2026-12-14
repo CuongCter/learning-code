@@ -1,0 +1,100 @@
+HTML (HyperText Markup Language) là ngôn ngữ **mô tả nội dung** của một trang web: đây là tiêu đề, đây là đoạn văn, đây là ảnh. HTML không nói nội dung trông thế nào (đó là việc của CSS) và không làm nội dung hành động (đó là việc của JavaScript).
+
+Ba ngôn ngữ chia việc rõ ràng:
+
+| Ngôn ngữ | Vai trò | Ví dụ |
+| --- | --- | --- |
+| HTML | Nội dung và cấu trúc | "Đây là một nút bấm" |
+| CSS | Hình thức | "Nút màu xanh, bo tròn" |
+| JavaScript | Hành vi | "Bấm nút thì mở hộp thoại" |
+
+## Phần tử, thẻ và thuộc tính
+
+Một **phần tử** (element) gồm thẻ mở, nội dung và thẻ đóng:
+
+```html
+<p class="mo-ta">Xin chào, <strong>Lan</strong>!</p>
+```
+
+- `<p>` là **thẻ mở**, `</p>` là **thẻ đóng**.
+- `class="mo-ta"` là một **thuộc tính** (attribute): cặp tên và giá trị đặt trong thẻ mở.
+- `<strong>` nằm trong `<p>`, nên `<p>` là phần tử **cha**, `<strong>` là phần tử **con**.
+
+Một số phần tử không có nội dung nên không có thẻ đóng, gọi là phần tử rỗng: `<img>`, `<br>`, `<input>`, `<hr>`.
+
+<Demo
+  height={90}
+  html={`<p class="mo-ta">Xin chào, <strong>Lan</strong>!</p>`}
+/>
+
+## Khung của một trang HTML
+
+Mọi trang đều có cùng một khung:
+
+```html
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trang đầu tiên</title>
+  </head>
+  <body>
+    <h1>Xin chào</h1>
+    <p>Đây là trang web đầu tiên của tôi.</p>
+  </body>
+</html>
+```
+
+Từng dòng có lý do tồn tại:
+
+- `<!doctype html>` báo trình duyệt dùng chế độ chuẩn hiện đại. Thiếu dòng này, trình duyệt chuyển sang chế độ tương thích cũ và hiển thị lệch.
+- `<html lang="vi">` khai báo ngôn ngữ trang. Trình đọc màn hình dựa vào đó để chọn giọng đọc, còn trình duyệt dùng để gợi ý dịch.
+- `<head>` chứa thông tin **về** trang, không hiển thị trực tiếp: tiêu đề tab, bảng mã, liên kết tới CSS.
+- `<meta charset="utf-8" />` để tiếng Việt có dấu hiển thị đúng. Thiếu nó bạn sẽ gặp chữ lỗi như "Xin chÃ o".
+- `<meta name="viewport" ...>` cần cho trang hiển thị đúng kích thước trên điện thoại (xem bài Responsive).
+- `<body>` chứa mọi thứ người dùng nhìn thấy.
+
+## Lồng nhau phải đúng thứ tự
+
+Phần tử mở sau phải đóng trước:
+
+```html
+<!-- Đúng -->
+<p>Chữ <em>nghiêng</em> trong đoạn.</p>
+
+<!-- Sai: đóng chéo -->
+<p>Chữ <em>nghiêng</p></em>
+```
+
+Trình duyệt rất khoan dung, nó sẽ cố đoán và sửa HTML sai. Vì vậy trang vẫn hiện, nhưng kết quả có thể khác bạn nghĩ. Hãy dùng trình soạn thảo có định dạng tự động để thấy ngay khi lồng sai.
+
+## Chú thích và ký tự đặc biệt
+
+Chú thích không hiển thị ra trang:
+
+```html
+<!-- Đây là chú thích: dành cho người đọc code -->
+```
+
+Muốn hiện chính ký tự `<` hay `&` trong văn bản, dùng thực thể (entity), vì trình duyệt sẽ hiểu `<` là mở thẻ:
+
+```html
+<p>5 &lt; 8 và Nam &amp; Lan</p>
+```
+
+<Demo height={80} html={`<p>5 &lt; 8 và Nam &amp; Lan</p>`} />
+
+## Lỗi thường gặp
+
+- **Quên thẻ đóng**: phần còn lại của trang bị nuốt vào phần tử chưa đóng, giao diện vỡ khó hiểu.
+- **Thiếu dấu nháy quanh giá trị thuộc tính** có khoảng trắng: `class=a b` bị hiểu thành hai thuộc tính.
+- **Dùng HTML để chỉnh hình thức**, ví dụ nhiều thẻ `<br>` để tạo khoảng trống. Việc đó thuộc về CSS.
+- **Mở file sai bảng mã**: lưu file ở UTF-8 và khai báo `charset`.
+
+## Tóm tắt
+
+- HTML mô tả cấu trúc nội dung, CSS lo hình thức, JavaScript lo hành vi.
+- Phần tử gồm thẻ mở, nội dung, thẻ đóng; thuộc tính nằm trong thẻ mở.
+- Khung trang cố định gồm `doctype`, `html lang`, `head` (có `charset`, `viewport`, `title`) và `body`.
+- Lồng phần tử phải đúng thứ tự, ký tự đặc biệt viết bằng entity.

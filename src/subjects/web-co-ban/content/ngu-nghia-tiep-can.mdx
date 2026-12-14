@@ -1,0 +1,139 @@
+Hai trang trông giống hệt nhau có thể khác nhau hoàn toàn bên dưới. Một trang chỉ toàn `div`, trang kia dùng thẻ ngữ nghĩa. Với người nhìn thấy màn hình thì không khác gì. Với người dùng trình đọc màn hình, người điều hướng bằng bàn phím và công cụ tìm kiếm thì khác rất nhiều.
+
+## Vì sao ngữ nghĩa quan trọng
+
+Khoảng một phần đáng kể người dùng web phụ thuộc vào công nghệ hỗ trợ hoặc bàn phím: người khiếm thị, người bị tật vận động, người tạm thời không dùng được chuột. Ngoài ra, ngữ nghĩa tốt còn giúp:
+
+- Công cụ tìm kiếm hiểu đâu là nội dung chính.
+- Chế độ đọc (reader mode) trích đúng bài viết.
+- Bạn đọc code của mình dễ hơn sau ba tháng.
+
+Tên gọi chung của việc làm web cho mọi người dùng được là **khả năng tiếp cận** (accessibility, viết tắt a11y).
+
+## Các vùng của trang
+
+```html
+<body>
+  <header>
+    <a href="/">Góc học tập</a>
+    <nav aria-label="Menu chính">
+      <ul>
+        <li><a href="/mon-hoc">Môn học</a></li>
+        <li><a href="/lo-trinh">Lộ trình</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main>
+    <article>
+      <h1>Học HTML trong một buổi chiều</h1>
+      <section>
+        <h2>Bắt đầu</h2>
+        <p>...</p>
+      </section>
+    </article>
+    <aside>
+      <h2>Bài liên quan</h2>
+    </aside>
+  </main>
+
+  <footer>
+    <p>Liên hệ: lan@example.com</p>
+  </footer>
+</body>
+```
+
+| Thẻ | Dùng cho |
+| --- | --- |
+| `header` | Phần đầu của trang hoặc của một khối: logo, tiêu đề |
+| `nav` | Nhóm liên kết điều hướng chính |
+| `main` | Nội dung chính, **chỉ một** mỗi trang |
+| `article` | Nội dung tự đứng được: bài viết, bình luận, thẻ sản phẩm |
+| `section` | Một mục có tiêu đề trong tài liệu |
+| `aside` | Nội dung phụ, liên quan lỏng lẻo |
+| `footer` | Phần cuối: bản quyền, liên hệ |
+
+Trình đọc màn hình cho phép nhảy thẳng tới `main` hay `nav`. Với trang toàn `div`, người dùng phải nghe từng dòng từ đầu trang.
+
+## Nút bấm hay liên kết?
+
+Đây là lỗi ngữ nghĩa phổ biến nhất:
+
+- `<a href>` để **đi tới nơi khác** (đổi trang, nhảy tới mục).
+- `<button>` để **thực hiện hành động** (gửi, mở hộp thoại, xoá).
+
+```html
+<!-- Đúng -->
+<button type="button">Thêm vào giỏ</button>
+
+<!-- Sai: div không tự nhận bàn phím, không có vai trò nút -->
+<div class="nut" onclick="them()">Thêm vào giỏ</div>
+```
+
+`<button>` có sẵn miễn phí: nhận focus bằng phím Tab, kích hoạt bằng Enter và Space, được đọc là "nút". Với `div` bạn phải tự thêm tất cả những thứ đó, và thường quên một nửa.
+
+## Bàn phím và focus
+
+Thử bỏ chuột và dùng phím Tab: mỗi lần nhấn, **focus** chuyển sang phần tử tương tác kế tiếp (liên kết, nút, ô nhập). Hai điều cần giữ:
+
+1. **Thứ tự Tab hợp lý**: theo thứ tự đọc. Đừng thêm `tabindex` dương để ép thứ tự; hãy sắp lại HTML.
+2. **Luôn thấy được focus**: đừng viết `outline: none` mà không thay bằng kiểu khác. Người dùng bàn phím sẽ "mất" con trỏ.
+
+```css
+:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+```
+
+## ARIA: dùng ít, dùng đúng
+
+ARIA là bộ thuộc tính bổ sung ngữ nghĩa khi HTML không đủ. Quy tắc số một: **không dùng ARIA nếu có thẻ HTML làm được việc đó**. `<button>` luôn tốt hơn `<div role="button">`.
+
+Những chỗ ARIA thật sự cần:
+
+```html
+<!-- Nhãn cho nút chỉ có biểu tượng -->
+<button type="button" aria-label="Đóng hộp thoại">✕</button>
+
+<!-- Phân biệt nhiều nav -->
+<nav aria-label="Menu chính">...</nav>
+<nav aria-label="Phân trang">...</nav>
+
+<!-- Báo thay đổi cho trình đọc màn hình -->
+<p role="status">Đã lưu thay đổi.</p>
+```
+
+## Màu sắc và độ tương phản
+
+Chữ phải đủ tương phản với nền. Theo hướng dẫn WCAG AA, tỉ lệ tối thiểu là **4,5 : 1** cho chữ thường và **3 : 1** cho chữ lớn. Đừng chỉ dùng màu để truyền thông tin: lỗi form nên có cả chữ "Email không hợp lệ", không chỉ viền đỏ.
+
+<Demo
+  height={110}
+  html={`<p style="color:#9ca3af;margin:0">Chữ xám nhạt trên nền trắng: khó đọc (tỉ lệ khoảng 2,5 : 1)</p>
+<p style="color:#374151;margin:8px 0 0">Chữ xám đậm trên nền trắng: dễ đọc (tỉ lệ khoảng 10 : 1)</p>`}
+  caption="So sánh hai mức tương phản"
+/>
+
+## Kiểm tra nhanh trang của bạn
+
+1. Dùng phím Tab đi hết trang: có tới được mọi nút, liên kết không? Thấy focus ở đâu không?
+2. Mọi ảnh có nội dung đều có `alt`?
+3. Tiêu đề đi đúng cấp, không nhảy cóc?
+4. Mỗi ô nhập có nhãn? (xem bài Form)
+5. Phóng to trang lên 200%: có vỡ bố cục không?
+
+## Lỗi thường gặp
+
+- **Toàn `div`**: mất vùng, mất tiêu đề, mất tương tác bàn phím.
+- **`outline: none` không thay thế**.
+- **Dùng `h3` chỉ vì thích cỡ chữ**.
+- **Liên kết kiểu "Xem thêm" lặp lại nhiều lần** mà không có ngữ cảnh. Thêm chữ ẩn hoặc `aria-label` cho mỗi cái.
+
+## Tóm tắt
+
+- Chọn thẻ theo **nghĩa**: `header`, `nav`, `main`, `article`, `section`, `aside`, `footer`.
+- Liên kết để đi, nút để làm.
+- Trang phải dùng được hoàn toàn bằng bàn phím và thấy rõ focus.
+- ARIA chỉ bổ sung khi HTML không đủ.
+- Chữ cần tương phản tối thiểu 4,5 : 1.

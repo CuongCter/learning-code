@@ -1,0 +1,139 @@
+Khi dữ liệu có dạng "một loạt mục" hoặc "hàng và cột", HTML có phần tử riêng. Dùng đúng phần tử giúp trình duyệt, công cụ tìm kiếm và trình đọc màn hình hiểu cấu trúc, không chỉ nhìn đẹp.
+
+## Danh sách
+
+Ba loại danh sách:
+
+```html
+<!-- Không có thứ tự -->
+<ul>
+  <li>HTML</li>
+  <li>CSS</li>
+  <li>JavaScript</li>
+</ul>
+
+<!-- Có thứ tự -->
+<ol>
+  <li>Cài trình soạn thảo</li>
+  <li>Tạo file index.html</li>
+  <li>Mở bằng trình duyệt</li>
+</ol>
+
+<!-- Danh sách mô tả: thuật ngữ và giải nghĩa -->
+<dl>
+  <dt>HTML</dt>
+  <dd>Ngôn ngữ mô tả cấu trúc trang.</dd>
+  <dt>CSS</dt>
+  <dd>Ngôn ngữ tạo hình thức.</dd>
+</dl>
+```
+
+<Demo
+  height={250}
+  html={`<ul><li>HTML</li><li>CSS</li><li>JavaScript</li></ul>
+<ol><li>Cài trình soạn thảo</li><li>Tạo file index.html</li><li>Mở bằng trình duyệt</li></ol>
+<dl><dt><strong>HTML</strong></dt><dd>Ngôn ngữ mô tả cấu trúc trang.</dd><dt><strong>CSS</strong></dt><dd>Ngôn ngữ tạo hình thức.</dd></dl>`}
+/>
+
+Danh sách lồng nhau: đặt `<ul>` hoặc `<ol>` **bên trong** một `<li>`, không đặt trực tiếp dưới `<ul>`:
+
+```html
+<ul>
+  <li>Frontend
+    <ul>
+      <li>HTML</li>
+      <li>CSS</li>
+    </ul>
+  </li>
+  <li>Backend</li>
+</ul>
+```
+
+Menu điều hướng của hầu hết website thực chất là một `<ul>` các liên kết. CSS sau đó biến nó thành thanh ngang.
+
+## Bảng
+
+Bảng dùng cho **dữ liệu có hàng và cột**, không dùng để dàn trang.
+
+```html
+<table>
+  <caption>Điểm học kỳ</caption>
+  <thead>
+    <tr>
+      <th scope="col">Môn</th>
+      <th scope="col">Điểm</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th scope="row">Toán</th>
+      <td>9</td>
+    </tr>
+    <tr>
+      <th scope="row">Văn</th>
+      <td>8</td>
+    </tr>
+  </tbody>
+</table>
+```
+
+- `<caption>`: tiêu đề bảng.
+- `<thead>`, `<tbody>`, `<tfoot>`: nhóm đầu, thân, chân.
+- `<tr>`: một hàng. `<th>`: ô tiêu đề. `<td>`: ô dữ liệu.
+- `scope="col"` hay `scope="row"` cho biết ô tiêu đề áp dụng cho cột hay hàng, giúp trình đọc màn hình đọc "Toán, Điểm: 9".
+
+Gộp ô bằng `colspan` (gộp cột) và `rowspan` (gộp hàng):
+
+```html
+<tr>
+  <td colspan="2">Ô trải qua hai cột</td>
+</tr>
+```
+
+<Demo
+  height={170}
+  html={`<style>table{border-collapse:collapse}th,td{border:1px solid #94a3b8;padding:6px 14px;text-align:left}caption{font-weight:700;text-align:left;margin-bottom:4px}</style>
+<table><caption>Điểm học kỳ</caption><thead><tr><th scope="col">Môn</th><th scope="col">Điểm</th></tr></thead><tbody><tr><th scope="row">Toán</th><td>9</td></tr><tr><th scope="row">Văn</th><td>8</td></tr></tbody></table>`}
+/>
+
+Chú ý: khung viền trong ví dụ trên do CSS tạo ra. HTML thuần chỉ có cấu trúc.
+
+## Nhóm nội dung chung
+
+Hai phần tử không mang nghĩa, dùng khi không có thẻ ngữ nghĩa phù hợp:
+
+- `<div>`: khối (chiếm cả dòng), dùng để gom nhóm.
+- `<span>`: nội tuyến (nằm trong dòng chữ), dùng để bọc một đoạn chữ cần gắn class.
+
+```html
+<div class="the-san-pham">
+  <h3>Ấm trà gốm</h3>
+  <p>Giá <span class="gia">250.000đ</span></p>
+</div>
+```
+
+Nguyên tắc: **nếu có thẻ ngữ nghĩa phù hợp (xem bài sau) thì dùng nó trước**, `div` và `span` là lựa chọn cuối.
+
+## Khối và nội tuyến
+
+Phần tử HTML mặc định thuộc một trong hai kiểu hiển thị:
+
+| Kiểu | Hành vi | Ví dụ |
+| --- | --- | --- |
+| Khối (block) | Chiếm cả chiều rộng, xuống dòng trước và sau | `div`, `p`, `h1`, `ul`, `table` |
+| Nội tuyến (inline) | Chỉ rộng bằng nội dung, nằm cùng dòng | `span`, `a`, `strong`, `img` |
+
+Bạn sẽ gặp lại khái niệm này ở bài Box model.
+
+## Lỗi thường gặp
+
+- **Đặt `<li>` ngoài `<ul>` hoặc `<ol>`**: sai cấu trúc, trình đọc màn hình không biết nó thuộc danh sách.
+- **Dùng bảng để dàn bố cục trang**: khó đọc, không thích ứng điện thoại. Dùng Flexbox hoặc Grid.
+- **Tạo "danh sách" bằng nhiều `<br>` và dấu gạch đầu dòng gõ tay**: mất ngữ nghĩa danh sách.
+- **Quên `<th>`**: bảng không có ô tiêu đề thì người dùng trình đọc màn hình không biết cột nói về cái gì.
+
+## Tóm tắt
+
+- `ul` cho danh sách không thứ tự, `ol` có thứ tự, `dl` cho thuật ngữ và giải nghĩa.
+- Bảng dành cho dữ liệu hai chiều, cần `th` kèm `scope` và `caption`.
+- `div` là khối chung, `span` là nội tuyến chung; chỉ dùng khi không có thẻ ngữ nghĩa phù hợp.

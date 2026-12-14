@@ -1,0 +1,207 @@
+Bài cuối ghép mọi thứ đã học thành một trang hoàn chỉnh: trang giới thiệu một khoá học, có đầu trang, phần giới thiệu, danh sách bài học dạng lưới, form đăng ký và chân trang. Mỗi bước nói rõ **vì sao** làm vậy, để bạn tự dựng được trang khác.
+
+## Bước 1: viết HTML trước, chưa cần đẹp
+
+Bắt đầu bằng cấu trúc ngữ nghĩa, đọc được ngay cả khi chưa có CSS:
+
+```html
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Khoá học HTML và CSS</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="dau-trang">
+      <a class="logo" href="/">Góc học tập</a>
+      <nav aria-label="Menu chính">
+        <ul>
+          <li><a href="#noi-dung">Nội dung</a></li>
+          <li><a href="#dang-ky">Đăng ký</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main>
+      <section class="gioi-thieu">
+        <h1>Dựng trang web đầu tiên của bạn</h1>
+        <p>Mười hai bài, mỗi bài một ví dụ chạy được.</p>
+        <a class="nut" href="#dang-ky">Đăng ký học</a>
+      </section>
+
+      <section id="noi-dung">
+        <h2>Bạn sẽ học gì</h2>
+        <ul class="luoi-bai">
+          <li class="bai"><h3>HTML</h3><p>Cấu trúc và ngữ nghĩa.</p></li>
+          <li class="bai"><h3>CSS</h3><p>Hình thức và bố cục.</p></li>
+          <li class="bai"><h3>Responsive</h3><p>Chạy tốt trên điện thoại.</p></li>
+        </ul>
+      </section>
+
+      <section id="dang-ky">
+        <h2>Đăng ký</h2>
+        <form class="form" action="/dang-ky" method="post">
+          <label for="email">Email của bạn</label>
+          <input id="email" name="email" type="email" autocomplete="email" required />
+          <button class="nut" type="submit">Gửi đăng ký</button>
+        </form>
+      </section>
+    </main>
+
+    <footer><p>Góc học tập</p></footer>
+  </body>
+</html>
+```
+
+Nhìn lại bài ngữ nghĩa: có `header`, `nav`, `main`, `section`, `footer`; một `h1`; liên kết dùng `a`, hành động gửi dùng `button`; ô email có `label`.
+
+## Bước 2: nền tảng CSS
+
+Đặt phần nền trước khi trang trí:
+
+```css
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+:root {
+  --nen: #f8fafc;
+  --chu: #0f172a;
+  --chu-phu: #475569;
+  --nhan: #1d4ed8;
+  --duong-vien: #cbd5e1;
+}
+
+body {
+  margin: 0;
+  background: var(--nen);
+  color: var(--chu);
+  font: 1rem/1.6 system-ui, "Segoe UI", sans-serif;
+}
+
+main > section {
+  width: min(100% - 2rem, 62rem);
+  margin-inline: auto;
+  padding-block: clamp(2rem, 6vw, 4rem);
+}
+```
+
+Một khoảng giữa `min(100% - 2rem, 62rem)` thay cho bộ ba `max-width`, `margin: auto`, `padding`.
+
+## Bước 3: các thành phần
+
+```css
+.dau-trang {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--chu);
+}
+.dau-trang a { color: #fff; text-decoration: none; }
+.dau-trang ul { display: flex; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+
+.gioi-thieu h1 { font-size: clamp(1.75rem, 1.2rem + 2.5vw, 3rem); line-height: 1.15; margin: 0 0 0.5rem; }
+.gioi-thieu p { max-width: 45ch; color: var(--chu-phu); }
+
+.nut {
+  display: inline-block;
+  min-height: 44px;
+  padding: 0.6rem 1.2rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--nhan);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.nut:hover { background: #1e40af; }
+.nut:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+
+.luoi-bai {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+.bai {
+  padding: 1rem 1.25rem;
+  background: #fff;
+  border: 1px solid var(--duong-vien);
+  border-radius: 12px;
+}
+.bai h3 { margin: 0 0 0.25rem; }
+.bai p { margin: 0; color: var(--chu-phu); }
+
+.form { display: grid; gap: 0.5rem; max-width: 24rem; }
+.form input { padding: 0.6rem 0.75rem; border: 1px solid var(--duong-vien); border-radius: 8px; font: inherit; }
+.form input:focus-visible { outline: 3px solid #93c5fd; outline-offset: 1px; }
+
+footer { padding: 1.5rem 1rem; text-align: center; color: var(--chu-phu); }
+```
+
+Đây là kết quả khi ghép lại (kéo rộng cửa sổ trình duyệt để xem lưới đổi cột):
+
+<Demo
+  height={480}
+  caption="Trang hoàn chỉnh, rút gọn"
+  html={`<style>
+*,*::before,*::after{box-sizing:border-box}
+:root{--nen:#f8fafc;--chu:#0f172a;--phu:#475569;--nhan:#1d4ed8;--vien:#cbd5e1}
+body{margin:0;background:var(--nen);color:var(--chu);font:1rem/1.6 system-ui,sans-serif}
+.dau{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem 1rem;padding:.75rem 1rem;background:var(--chu)}
+.dau a{color:#fff;text-decoration:none}
+.dau ul{display:flex;gap:1rem;margin:0;padding:0;list-style:none}
+main>section{width:min(100% - 2rem,62rem);margin-inline:auto;padding-block:1.5rem}
+h1{font-size:clamp(1.5rem,1.2rem + 2.5vw,2.4rem);line-height:1.15;margin:0 0 .5rem}
+.gt p{max-width:45ch;color:var(--phu)}
+.nut{display:inline-block;min-height:44px;padding:.6rem 1.2rem;border:0;border-radius:8px;background:var(--nhan);color:#fff;font:inherit;font-weight:600;text-decoration:none}
+.luoi{display:grid;grid-template-columns:repeat(auto-fill,minmax(10rem,1fr));gap:1rem;padding:0;list-style:none}
+.bai{padding:.75rem 1rem;background:#fff;border:1px solid var(--vien);border-radius:12px}
+.bai h3{margin:0 0 .25rem}.bai p{margin:0;color:var(--phu)}
+.form{display:grid;gap:.5rem;max-width:22rem}
+.form input{padding:.6rem .75rem;border:1px solid var(--vien);border-radius:8px;font:inherit}
+</style>
+<header class="dau"><a href="#">Góc học tập</a><nav><ul><li><a href="#">Nội dung</a></li><li><a href="#">Đăng ký</a></li></ul></nav></header>
+<main>
+<section class="gt"><h1>Dựng trang web đầu tiên của bạn</h1><p>Mười hai bài, mỗi bài một ví dụ chạy được.</p><a class="nut" href="#">Đăng ký học</a></section>
+<section><h2>Bạn sẽ học gì</h2><ul class="luoi"><li class="bai"><h3>HTML</h3><p>Cấu trúc và ngữ nghĩa.</p></li><li class="bai"><h3>CSS</h3><p>Hình thức và bố cục.</p></li><li class="bai"><h3>Responsive</h3><p>Chạy tốt trên điện thoại.</p></li></ul></section>
+<section><h2>Đăng ký</h2><form class="form"><label for="e">Email của bạn</label><input id="e" type="email"><button class="nut" type="button">Gửi đăng ký</button></form></section>
+</main>`}
+/>
+
+## Bước 4: kiểm tra như người dùng
+
+1. **Bàn phím**: nhấn Tab đi hết trang. Thấy focus ở mọi liên kết, nút, ô email?
+2. **Hẹp**: kéo cửa sổ xuống 320px. Có thanh cuộn ngang? Menu có xuống dòng gọn?
+3. **Phóng to chữ** lên 200%.
+4. **Tương phản**: chữ phụ (`#475569`) trên nền sáng đủ 4,5 : 1.
+5. **Kiểm tra HTML**: dùng bộ kiểm tra của W3C (validator.w3.org) để bắt thẻ lồng sai.
+6. **Lighthouse** trong DevTools: xem điểm Accessibility và Best Practices, và đọc kỹ từng gợi ý.
+
+## Thử thách tự làm
+
+Hãy mở rộng trang theo các hướng sau, mỗi bước tự quyết cách làm:
+
+- Thêm chế độ tối bằng `prefers-color-scheme` và biến CSS.
+- Biến phần "Bạn sẽ học gì" thành bốn thẻ có ảnh minh hoạ; dùng `<figure>` và `alt` đúng.
+- Khi màn hình rộng hơn 48rem, đưa form sang bên cạnh phần giới thiệu bằng Grid.
+- Thêm hiệu ứng nhẹ cho thẻ bài khi rê chuột, nhưng chỉ bật khi `@media (hover: hover)` và tắt khi `prefers-reduced-motion: reduce`.
+
+## Bạn đã đi được đến đâu
+
+Từ giờ bạn có thể đọc và viết cấu trúc trang, tạo form dùng được bằng bàn phím, và dựng bố cục thích ứng bằng Flexbox và Grid. Bước tiếp theo là cho trang **hành động**: môn JavaScript sẽ dạy bạn cách đó, và React giúp tổ chức giao diện lớn thành các thành phần nhỏ.
+
+## Tóm tắt
+
+- Quy trình: HTML ngữ nghĩa trước, CSS nền (reset, biến, cỡ chữ), rồi từng thành phần.
+- Dùng Flexbox cho thanh và hàng nhỏ, Grid cho lưới thẻ và khung trang.
+- Kiểm tra bằng bàn phím, màn hình hẹp, chữ phóng to, tương phản và Lighthouse trước khi coi là xong.

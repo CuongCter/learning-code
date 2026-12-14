@@ -1,0 +1,147 @@
+Màu sắc và chữ chiếm phần lớn cảm nhận về một trang. Bài này gom các thuộc tính bạn dùng ở mọi dự án.
+
+## Cách viết màu
+
+```css
+.a { color: crimson; }                 /* tên màu */
+.b { color: #1d4ed8; }                 /* hex: đỏ, lục, lam */
+.c { color: rgb(29 78 216); }          /* rgb */
+.d { color: rgb(29 78 216 / 0.5); }    /* trong suốt 50% */
+.e { color: hsl(224 76% 48%); }        /* sắc độ, độ bão hoà, độ sáng */
+```
+
+`hsl` dễ suy luận nhất: muốn màu đậm hơn, giảm độ sáng; muốn nhạt đi, giảm độ bão hoà. Hãy dùng nó khi tạo bảng màu có nhiều sắc độ của cùng một màu.
+
+## Bảng màu bằng biến CSS
+
+Đặt màu một lần, dùng nhiều nơi bằng **custom property**:
+
+```css
+:root {
+  --nen: #f8fafc;
+  --chu: #0f172a;
+  --nhan: #1d4ed8;
+}
+
+body {
+  background: var(--nen);
+  color: var(--chu);
+}
+a { color: var(--nhan); }
+```
+
+Đổi một dòng ở `:root`, cả site đổi theo. Đây cũng là cách làm chế độ tối (xem bài CSS hiện đại).
+
+## Nền
+
+```css
+.banner {
+  background-color: #0f172a;
+  background-image: url("anh/nen.jpg");
+  background-size: cover;       /* phủ kín, có thể cắt bớt */
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.gradient {
+  background: linear-gradient(135deg, #1d4ed8, #7c3aed);
+}
+```
+
+Chữ đè lên ảnh nền phải đủ tương phản: thêm lớp phủ tối hoặc đặt chữ trên nền đặc.
+
+## Chữ
+
+```css
+body {
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+  font-size: 1rem;      /* 16px mặc định */
+  line-height: 1.6;     /* không đơn vị: nhân với cỡ chữ */
+  color: #1e293b;
+}
+h1 {
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+```
+
+Những điểm cần nhớ:
+
+- **`font-family` là danh sách dự phòng**: trình duyệt dùng phông đầu tiên có sẵn. Kết thúc bằng họ chung (`sans-serif`, `serif`, `monospace`).
+- **`line-height` không đơn vị**, cỡ 1,5 đến 1,7 cho đoạn văn, 1,1 đến 1,3 cho tiêu đề.
+- **Cỡ chữ đoạn văn tối thiểu 16px** (`1rem`). Nhỏ hơn rất khó đọc trên điện thoại.
+- **Giới hạn độ dài dòng** khoảng 45 đến 75 ký tự: `max-width: 65ch`. Dòng quá dài khiến mắt khó tìm đầu dòng kế.
+
+<Demo
+  height={170}
+  html={`<style>
+.tin{max-width:34ch;font:1.05rem/1.65 Georgia,serif;color:#1e293b}
+.tin h2{font:700 1.4rem/1.2 system-ui,sans-serif;letter-spacing:-.01em;margin:0 0 .4rem}
+</style>
+<div class="tin"><h2>Đọc dễ hơn</h2>Dòng ngắn vừa phải, dãn dòng rộng rãi, và tương phản đủ mạnh giúp người đọc đi hết bài mà không mỏi mắt.</div>`}
+  caption="max-width bằng ch và line-height 1.65"
+/>
+
+## Phông chữ web
+
+Để dùng phông không có sẵn trên máy người dùng, nạp nó bằng `@font-face` (hoặc dịch vụ như Google Fonts):
+
+```css
+@font-face {
+  font-family: "BeVietnamPro";
+  src: url("/fonts/be-vietnam-pro.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap; /* hiện chữ dự phòng trước, đổi phông khi tải xong */
+}
+```
+
+Với tiếng Việt, hãy chắc chắn phông có tập ký tự **Vietnamese** (nhiều phông đẹp thiếu dấu, trình duyệt sẽ ghép dấu từ phông khác trông rất xấu). Mỗi phông thêm tải thêm; thường hai kiểu là đủ.
+
+## Căn chữ và trang trí
+
+```css
+.giua { text-align: center; }
+.gach { text-decoration: underline; text-underline-offset: 3px; }
+.hoa { text-transform: uppercase; }
+.cat { /* cắt chữ dài thành "..." */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+```
+
+Đoạn văn dài nên căn trái. Căn đều hai bên (`justify`) tạo khoảng trắng lỏng lẻo khó đọc trên màn hình hẹp.
+
+## Viền, bo góc, bóng
+
+```css
+.the {
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.08), 0 8px 24px rgb(15 23 42 / 0.08);
+}
+.tron { border-radius: 50%; } /* hình tròn khi hộp vuông */
+```
+
+<Demo
+  height={120}
+  html={`<div style="width:200px;padding:16px;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 1px 2px rgb(15 23 42/.08),0 8px 24px rgb(15 23 42/.08)">Thẻ có viền mảnh, bo góc và hai lớp bóng nhẹ.</div>`}
+/>
+
+Bóng nhẹ hai lớp (một sát, một xa) trông tự nhiên hơn một bóng đậm.
+
+## Lỗi thường gặp
+
+- **Chữ xám nhạt trên nền trắng** vì "nhìn sang": kiểm tra tương phản.
+- **`line-height: 24px`** cố định: đổi cỡ chữ thì dòng chồng lên nhau. Dùng số không đơn vị.
+- **Đơn vị `px` cho cỡ chữ**: người dùng đã tăng cỡ chữ trong trình duyệt sẽ không thấy tác dụng. Dùng `rem`.
+- **Phông không có dấu tiếng Việt**.
+
+## Tóm tắt
+
+- Dùng `hsl` hoặc hex, lưu vào biến CSS ở `:root`.
+- Đặt phông, cỡ chữ và `line-height` ở `body`; cỡ chữ dùng `rem`.
+- Dòng chữ 45 đến 75 ký tự, dùng `max-width: 65ch`.
+- Bóng, bo góc, viền nhẹ giúp tách lớp mà không rối.

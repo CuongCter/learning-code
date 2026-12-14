@@ -1,0 +1,182 @@
+CSS ngày nay làm được nhiều việc mà trước đây phải nhờ JavaScript hoặc công cụ tiền xử lý. Bài này gom những tính năng đã được các trình duyệt phổ biến hỗ trợ và đáng dùng hằng ngày.
+
+## Biến CSS (custom properties)
+
+```css
+:root {
+  --chu-dao: #1d4ed8;
+  --khoang: 1rem;
+}
+.nut {
+  background: var(--chu-dao);
+  padding: calc(var(--khoang) / 2) var(--khoang);
+}
+.nut-phu {
+  --chu-dao: #475569; /* ghi đè cục bộ, chỉ ảnh hưởng nó và con cháu */
+}
+```
+
+Khác với biến của Sass, biến CSS **sống trong trình duyệt**: JavaScript đọc và đổi được, và nó tuân theo kế thừa và cascade. Giá trị dự phòng: `var(--chu-dao, #1d4ed8)`.
+
+## Chế độ tối bằng biến
+
+```css
+:root {
+  --nen: #ffffff;
+  --chu: #0f172a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --nen: #0f172a;
+    --chu: #e2e8f0;
+  }
+}
+body {
+  background: var(--nen);
+  color: var(--chu);
+}
+```
+
+Chỉ định nghĩa lại biến, không phải viết lại từng quy tắc.
+
+## Chuyển động và hoạt ảnh
+
+### Transition
+
+Làm mượt khi một giá trị đổi:
+
+```css
+.nut {
+  background: #1d4ed8;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+.nut:hover,
+.nut:focus-visible {
+  background: #1e40af;
+  transform: translateY(-1px);
+}
+```
+
+### Animation với @keyframes
+
+```css
+@keyframes xuat-hien {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+.thong-bao {
+  animation: xuat-hien 240ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thong-bao { animation: none; }
+}
+```
+
+Hiệu năng: chỉ nên làm động `transform` và `opacity`; đổi `width`, `top`, `margin` buộc trình duyệt tính lại bố cục mỗi khung hình. Chuyển động nên **có mục đích** (chỉ ra cái gì vừa thay đổi), không phải trang trí khắp nơi.
+
+<Demo
+  height={110}
+  html={`<style>
+.nut{font:inherit;padding:10px 18px;border:0;border-radius:8px;background:#1d4ed8;color:#fff;cursor:pointer;transition:background-color 150ms,transform 150ms}
+.nut:hover{background:#1e40af;transform:translateY(-2px)}
+</style>
+<button class="nut">Rê chuột vào tôi</button>`}
+  caption="Rê chuột: màu đậm lên và nút nhích lên 2px"
+/>
+
+## Trạng thái và selector hiện đại
+
+```css
+/* focus chỉ hiện với bàn phím, không hiện khi bấm chuột */
+button:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+
+/* phần tử cha có chứa con thoả điều kiện */
+.the:has(img) { padding-top: 0; }
+
+/* gom selector, độ cụ thể thấp */
+:where(h1, h2, h3) { line-height: 1.2; }
+
+/* ô nhập không hợp lệ sau khi người dùng đã nhập */
+input:user-invalid { border-color: #dc2626; }
+
+/* lồng quy tắc, không cần Sass */
+.the {
+  padding: 1rem;
+  & h3 { margin: 0; }
+  &:hover { background: #f1f5f9; }
+}
+```
+
+`:has()` được gọi là "selector cha": trước đây không thể chọn phần tử dựa vào con của nó. Trước khi dùng tính năng mới, kiểm tra bảng hỗ trợ trên MDN hoặc caniuse.com cho nhóm người dùng của bạn.
+
+## Cách viết hiện đại cho kích thước
+
+```css
+.anh-bia { aspect-ratio: 16 / 9; }              /* tỉ lệ khung */
+.noi-dung { width: min(100% - 2rem, 70rem); margin-inline: auto; } /* khung giữa, có lề */
+.chu { font-size: clamp(1rem, 0.9rem + 0.5vw, 1.25rem); }
+.cung-cao { min-height: 100dvh; }               /* dvh: chiều cao khung nhìn thật trên điện thoại */
+```
+
+Dòng `width: min(100% - 2rem, 70rem); margin-inline: auto;` thay cho bộ ba `max-width`, `padding` hai bên, `margin: 0 auto` quen thuộc.
+
+## Trình điều khiển bố cục: container query
+
+Media query dựa vào **cả cửa sổ**. Container query dựa vào **kích thước của khung chứa**, nên một thành phần tự thích ứng dù đặt trong cột hẹp hay rộng:
+
+```css
+.cot {
+  container-type: inline-size;
+}
+@container (min-width: 28rem) {
+  .the { display: flex; gap: 1rem; }
+}
+```
+
+Đây là bước tiến lớn để tạo thành phần tái sử dụng (thẻ sản phẩm dùng được cả ở sidebar lẫn trang chính).
+
+## Cuộn mượt và dính vị trí
+
+```css
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+.tieu-de-bang {
+  position: sticky;
+  top: 0;
+}
+```
+
+`position: sticky` giữ phần tử dính ở mép khi cuộn qua, rất hợp cho thanh điều hướng và tiêu đề bảng.
+
+## Tổ chức CSS cho dự án thực
+
+- **Một nguồn sự thật cho giá trị**: màu, khoảng cách, cỡ chữ đưa vào biến.
+- **Đặt tên class theo vai trò**, ví dụ `.the-san-pham`, `.the-san-pham__gia`.
+- **Giữ độ cụ thể thấp** và phẳng: một class cho một việc.
+- **Dùng `@layer`** khi cần phân tầng ưu tiên giữa phần nền, thành phần và ghi đè, thay vì `!important`.
+
+```css
+@layer nen, thanh-phan, ghi-de;
+@layer nen { body { margin: 0; } }
+@layer thanh-phan { .nut { padding: 0.5rem 1rem; } }
+```
+
+Trong dự án lớn, người ta thường dùng thêm framework như Tailwind CSS, CSS Modules hay thư viện thành phần. Tất cả chúng đều đứng trên các khái niệm bạn vừa học: cascade, box model, flex, grid.
+
+## Lỗi thường gặp
+
+- **Chuyển động mạnh không có phương án giảm**: bỏ qua `prefers-reduced-motion`.
+- **Làm động thuộc tính gây tính lại bố cục** như `height`, `top`, `width`.
+- **Dùng tính năng quá mới mà không kiểm tra hỗ trợ**.
+- **Hover thay đổi bố cục** làm phần tử xung quanh nhảy: đổi `transform`, không đổi kích thước.
+
+## Tóm tắt
+
+- Biến CSS lưu giá trị dùng chung và làm chế độ tối gọn.
+- Transition và animation nên dùng `transform` và `opacity`, và tôn trọng `prefers-reduced-motion`.
+- `:focus-visible`, `:has()`, lồng quy tắc, `clamp()`, `aspect-ratio`, container query là bộ công cụ hiện đại.
+- Kiểm tra bảng hỗ trợ trình duyệt trước khi dựa vào tính năng mới.

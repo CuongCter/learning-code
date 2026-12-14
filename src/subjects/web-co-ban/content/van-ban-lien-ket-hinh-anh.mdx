@@ -1,0 +1,114 @@
+Phần lớn trang web là chữ, liên kết và hình. Bài này đi qua các phần tử bạn dùng nhiều nhất cho ba thứ đó.
+
+## Tiêu đề và đoạn văn
+
+Có sáu cấp tiêu đề, từ `<h1>` (quan trọng nhất) đến `<h6>`. Dùng chúng để thể hiện **thứ bậc nội dung**, không phải để chọn cỡ chữ.
+
+```html
+<h1>Học làm web</h1>
+<h2>HTML</h2>
+<p>HTML mô tả cấu trúc trang.</p>
+<h2>CSS</h2>
+<p>CSS quyết định hình thức.</p>
+```
+
+Quy tắc thực tế: mỗi trang có **một** `<h1>`, các cấp sau không nhảy cóc (không đi từ `<h2>` thẳng xuống `<h4>`). Người dùng trình đọc màn hình hay lướt theo danh sách tiêu đề, giống như đọc mục lục.
+
+Nhiều khoảng trắng hay xuống dòng liên tiếp trong HTML đều bị gộp thành **một** khoảng trắng:
+
+<Demo
+  height={100}
+  html={`<p>Dòng một
+        dòng hai       và     nhiều dấu cách</p>`}
+/>
+
+Muốn ngắt dòng trong cùng đoạn, dùng `<br>`. Muốn tách ý, dùng đoạn mới `<p>`.
+
+## Nhấn mạnh và định dạng theo nghĩa
+
+```html
+<p>Nhớ <strong>nộp bài trước 17 giờ</strong>, đừng <em>quên</em> đính kèm file.</p>
+<p>Gọi lệnh <code>npm install</code> trước khi chạy.</p>
+```
+
+- `<strong>`: quan trọng (thường hiện đậm).
+- `<em>`: nhấn giọng khi đọc (thường hiện nghiêng).
+- `<code>`: đoạn mã ngắn. Khối nhiều dòng dùng `<pre><code>...</code></pre>` để giữ nguyên xuống dòng và dấu cách.
+
+`<b>` và `<i>` vẫn tồn tại nhưng chỉ đổi kiểu chữ, không mang nghĩa. Ưu tiên `<strong>` và `<em>`.
+
+<Demo
+  height={110}
+  html={`<p>Nhớ <strong>nộp bài trước 17 giờ</strong>, đừng <em>quên</em> đính kèm file.</p>
+<p>Gọi lệnh <code>npm install</code> trước khi chạy.</p>`}
+/>
+
+## Liên kết
+
+Phần tử `<a>` (anchor) tạo liên kết, thuộc tính `href` chứa đích đến:
+
+```html
+<a href="https://developer.mozilla.org">MDN Web Docs</a>
+<a href="/gioi-thieu.html">Giới thiệu (cùng website)</a>
+<a href="#lien-he">Nhảy tới phần Liên hệ trong cùng trang</a>
+<a href="mailto:lan@example.com">Gửi email</a>
+```
+
+Ba loại đường dẫn bạn cần phân biệt:
+
+| Loại | Ví dụ | Dùng khi |
+| --- | --- | --- |
+| Tuyệt đối | `https://example.com/a.html` | Trỏ ra website khác |
+| Tương đối theo gốc | `/anh/logo.png` | Trỏ trong site, tính từ gốc |
+| Tương đối theo file | `../anh/logo.png` | Trỏ trong site, tính từ file hiện tại |
+
+Mở liên kết ra tab mới bằng `target="_blank"`, và **luôn** thêm `rel="noopener noreferrer"` khi trỏ ra ngoài để tab mới không điều khiển được trang gốc:
+
+```html
+<a href="https://example.com" target="_blank" rel="noopener noreferrer">Ví dụ</a>
+```
+
+Chữ trong liên kết phải tự nói lên đích đến. "Bấm vào đây" vô nghĩa khi người dùng trình đọc màn hình liệt kê riêng các liên kết. Hãy viết "Xem bảng giá".
+
+## Hình ảnh
+
+```html
+<img src="anh/meo.jpg" alt="Con mèo tam thể nằm trên ghế sofa" width="640" height="420" />
+```
+
+- `src`: đường dẫn tới file ảnh.
+- `alt`: mô tả thay thế. Hiện ra khi ảnh lỗi, và được trình đọc màn hình đọc lên. Ảnh trang trí thuần tuý để `alt=""` (rỗng) để bị bỏ qua.
+- `width` và `height`: kích thước gốc. Có chúng, trình duyệt giữ chỗ trước khi ảnh tải xong nên trang không bị giật.
+
+Thêm `loading="lazy"` cho ảnh nằm dưới màn hình đầu để tiết kiệm băng thông.
+
+Khi ảnh có chú thích đi kèm, dùng cặp `<figure>` và `<figcaption>`:
+
+```html
+<figure>
+  <img src="so-do.png" alt="Sơ đồ ba lớp HTML, CSS, JavaScript" />
+  <figcaption>Ba lớp của một trang web.</figcaption>
+</figure>
+```
+
+<Demo
+  height={150}
+  html={`<figure style="margin:0">
+  <svg width="220" height="60" role="img" aria-label="Ba ô nối nhau"><rect x="2" y="10" width="60" height="40" fill="#dbeafe" stroke="#2563eb"/><rect x="80" y="10" width="60" height="40" fill="#fef3c7" stroke="#b45309"/><rect x="158" y="10" width="60" height="40" fill="#dcfce7" stroke="#15803d"/></svg>
+  <figcaption>Ba lớp của một trang web.</figcaption>
+</figure>`}
+/>
+
+## Lỗi thường gặp
+
+- **Quên `alt`**: người dùng khiếm thị mất hoàn toàn thông tin của ảnh.
+- **Viết `alt="hình ảnh"`** hoặc tên file: không giúp ích gì. Hãy mô tả nội dung ảnh.
+- **Đường dẫn ảnh sai chữ hoa chữ thường**: máy chủ Linux phân biệt `Meo.jpg` và `meo.jpg` dù máy bạn có thể không.
+- **Chọn `<h3>` vì thích chữ nhỏ**: hãy chọn đúng cấp theo thứ bậc rồi chỉnh cỡ chữ bằng CSS.
+
+## Tóm tắt
+
+- Dùng tiêu đề đúng thứ bậc, một `<h1>` mỗi trang.
+- `<strong>` và `<em>` mang nghĩa, `<b>` và `<i>` chỉ là kiểu chữ.
+- `<a href>` tạo liên kết; liên kết ra ngoài nên có `rel="noopener noreferrer"`.
+- `<img>` cần `alt` có nghĩa, kèm `width` và `height` để tránh giật trang.

@@ -1,0 +1,163 @@
+CSS (Cascading Style Sheets) gồm một loạt **quy tắc**: chọn phần tử nào, rồi áp thuộc tính gì cho chúng. Phần lớn rắc rối khi viết CSS đến từ việc không hiểu vì sao một quy tắc thắng quy tắc khác. Bài này giải thích điều đó.
+
+## Một quy tắc CSS
+
+```css
+h1 {
+  color: #1d4ed8;
+  font-size: 2rem;
+}
+```
+
+- `h1` là **selector** (bộ chọn): chọn mọi thẻ `<h1>`.
+- `color` và `font-size` là **thuộc tính**, phần sau dấu hai chấm là **giá trị**.
+- Mỗi khai báo kết thúc bằng dấu chấm phẩy.
+
+## Ba cách gắn CSS vào trang
+
+```html
+<!-- 1. File riêng (nên dùng) -->
+<link rel="stylesheet" href="style.css" />
+
+<!-- 2. Thẻ style trong head -->
+<style>
+  p { line-height: 1.6; }
+</style>
+
+<!-- 3. Thuộc tính style trên từng thẻ (tránh) -->
+<p style="color: red">Chữ đỏ</p>
+```
+
+File riêng được trình duyệt lưu đệm và dùng chung cho nhiều trang. CSS viết thẳng trong thẻ khó ghi đè và khó bảo trì.
+
+## Các loại selector
+
+```css
+/* theo thẻ */
+p { margin: 0 0 1rem; }
+
+/* theo class: dùng nhiều nhất */
+.the { border: 1px solid #cbd5e1; }
+
+/* theo id: duy nhất trong trang */
+#dau-trang { background: #0f172a; }
+
+/* nhiều selector chung một quy tắc */
+h1, h2, h3 { line-height: 1.2; }
+
+/* con cháu: li bất kỳ nằm trong .menu */
+.menu li { display: inline-block; }
+
+/* con trực tiếp */
+.menu > li { margin-right: 1rem; }
+
+/* anh em liền kề */
+h2 + p { font-size: 1.1rem; }
+
+/* theo thuộc tính */
+input[type="email"] { border-color: #2563eb; }
+
+/* trạng thái */
+a:hover { text-decoration: underline; }
+li:first-child { font-weight: 700; }
+li:nth-child(even) { background: #f1f5f9; }
+```
+
+<Demo
+  height={180}
+  html={`<style>
+.menu{padding:0;list-style:none;margin:0}
+.menu li{padding:6px 10px}
+.menu li:nth-child(even){background:#e2e8f0}
+.menu li:first-child{font-weight:700}
+</style>
+<ul class="menu"><li>Trang chủ</li><li>Môn học</li><li>Lộ trình</li><li>Liên hệ</li></ul>`}
+  caption="first-child và nth-child(even)"
+/>
+
+**Ưu tiên class.** Id có độ ưu tiên cao khiến khó ghi đè, còn selector theo thẻ trần ảnh hưởng quá rộng. Đặt tên class theo vai trò (`.the-san-pham`), không theo hình thức (`.chu-do`), vì hôm nay đỏ, mai có thể đổi xanh.
+
+## Cascade: ai thắng?
+
+Khi nhiều quy tắc cùng nhắm vào một thuộc tính của một phần tử, trình duyệt chọn một người thắng theo thứ tự:
+
+1. **Độ quan trọng**: khai báo có `!important` thắng.
+2. **Độ cụ thể** (specificity) của selector.
+3. **Thứ tự xuất hiện**: nếu hoà, quy tắc viết sau thắng.
+
+### Độ cụ thể
+
+Hãy hình dung nó là bộ ba số (id, class, thẻ), so từ trái sang phải:
+
+| Selector | Độ cụ thể (id, class, thẻ) |
+| --- | --- |
+| `p` | 0, 0, 1 |
+| `.the` | 0, 1, 0 |
+| `p.the` | 0, 1, 1 |
+| `.menu li:hover` | 0, 2, 1 |
+| `#dau-trang` | 1, 0, 0 |
+
+Một id luôn thắng mọi số lượng class. Style viết thẳng trong thuộc tính `style` còn thắng cả id.
+
+<Demo
+  height={110}
+  html={`<style>
+p { color: gray; }
+.nhan { color: royalblue; }
+p { color: crimson; }
+</style>
+<p class="nhan">Chữ này màu gì?</p>`}
+  caption="Chữ xanh: .nhan (0,1,0) thắng p (0,0,1) dù p viết sau"
+/>
+
+Trong ví dụ trên, hai quy tắc `p` đều thua `.nhan` vì class cụ thể hơn thẻ, dù quy tắc `p { color: crimson }` nằm sau cùng.
+
+## Kế thừa
+
+Một số thuộc tính tự **truyền từ cha xuống con**, chủ yếu thuộc tính về chữ: `color`, `font-family`, `font-size`, `line-height`. Thuộc tính về khung (`border`, `margin`, `padding`, `background`) thì không.
+
+```css
+body {
+  font-family: system-ui, sans-serif;
+  color: #1e293b;
+}
+/* mọi p, li, a... trong body tự nhận phông và màu trên */
+```
+
+Nhờ kế thừa, bạn đặt phông chữ và màu chữ một lần ở `body`.
+
+Ba giá trị đặc biệt điều khiển việc này: `inherit` (lấy của cha), `initial` (về mặc định của CSS), `unset`.
+
+## Đặt lại mặc định
+
+Mỗi trình duyệt có CSS mặc định riêng nên cùng một thẻ có thể lệch vài pixel. Cách làm phổ biến là mở đầu file CSS bằng vài dòng đặt lại:
+
+```css
+*,
+*::before,
+*::after {
+  box-sizing: border-box; /* xem bài Box model */
+}
+body {
+  margin: 0;
+}
+img {
+  max-width: 100%;
+  display: block;
+}
+```
+
+## Lỗi thường gặp
+
+- **Sửa CSS nhưng không thấy đổi**: có quy tắc cụ thể hơn đang thắng. Mở DevTools, quy tắc bị thua sẽ bị gạch ngang.
+- **Dùng `!important` để thắng**: giải quyết hôm nay, gây ra cuộc chạy đua `!important` ngày mai. Hãy giảm độ cụ thể của quy tắc đối thủ hoặc sắp lại thứ tự.
+- **Selector quá dài** như `body div.page ul li a`: bị gắn chặt vào cấu trúc HTML. Dùng một class.
+- **Quên tải file CSS**: kiểm tra đường dẫn `href` trong tab Network.
+
+## Tóm tắt
+
+- Một quy tắc gồm selector và các khai báo `thuộc tính: giá trị`.
+- Dùng class làm selector chính.
+- Thứ tự thắng: `!important`, độ cụ thể, thứ tự viết.
+- Thuộc tính về chữ được kế thừa; thuộc tính khung thì không.
+- DevTools cho biết quy tắc nào đang áp dụng và quy tắc nào bị thua.
