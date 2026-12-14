@@ -22,16 +22,16 @@ export function AppShell({
 
   if (loading || !user) {
     return (
-      <div className="flex flex-1 items-center justify-center text-zinc-500">
+      <div className="flex flex-1 items-center justify-center text-muted">
         Đang tải...
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen flex-1">
+    <div className="flex min-h-screen flex-1 flex-col md:flex-row">
       <Sidebar subjects={subjects} />
-      <div className="flex-1 overflow-auto">{children}</div>
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 }

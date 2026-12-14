@@ -36,7 +36,10 @@ export interface SubjectManifest {
   id: string;
   title: string;
   description: string;
+  /** Ký hiệu ngắn (2 chữ) hiện trên gáy sách */
   icon?: string;
+  /** Màu riêng của môn (hex), dùng cho gáy sách và điểm nhấn */
+  color?: string;
   supports: ContentKind[];
   roadmap: RoadmapStage[];
   lessons: LessonMeta[];

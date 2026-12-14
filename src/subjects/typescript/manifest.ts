@@ -5,6 +5,7 @@ export const typescript: SubjectManifest = {
   title: "TypeScript",
   description: "Hệ thống kiểu của TypeScript, từ cơ bản đến nâng cao.",
   icon: "TS",
+  color: "#3178c6",
   supports: ["lesson", "flashcard", "quiz"],
   roadmap: [{ id: "basics", title: "Cơ bản", lessonIds: ["intro"] }],
   lessons: [{ id: "intro", title: "Giới thiệu", slug: "intro", minutes: 5 }],

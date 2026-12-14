@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import type { CSSProperties } from "react";
 import { getSubject, getSubjects } from "@/core/registry";
 
 export function generateStaticParams() {
@@ -13,16 +14,62 @@ export default async function SubjectPage({
   const { subject } = await params;
   const s = getSubject(subject);
   if (!s) notFound();
+  const lessonById = new Map(s.lessons.map((l) => [l.id, l]));
+
   return (
-    <main className="mx-auto w-full max-w-3xl p-8">
-      <h1 className="text-3xl font-semibold">{s.title}</h1>
-      <p className="mt-2 text-zinc-500">{s.description}</p>
-      <h2 className="mt-8 text-xl font-medium">Bài học</h2>
-      <ul className="mt-2 list-disc pl-6">
-        {s.lessons.map((l) => (
-          <li key={l.id}>{l.title}</li>
+    <main
+      className="mx-auto w-full max-w-3xl px-5 py-10 md:px-10 md:py-14"
+      style={{ "--subject": s.color ?? "var(--accent)" } as CSSProperties}
+    >
+      <header className="flex items-start gap-5">
+        <span
+          aria-hidden
+          className="grid h-14 w-14 shrink-0 place-items-center rounded-md bg-[var(--subject)] font-mono text-lg font-semibold text-white"
+        >
+          {s.icon}
+        </span>
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight md:text-4xl">{s.title}</h1>
+          <p className="mt-2 max-w-prose font-serif text-lg leading-relaxed text-muted">
+            {s.description}
+          </p>
+          <p className="mt-3 text-sm text-muted">
+            {s.lessons.length} bài, {s.cards.length} thẻ, {s.quizzes.length} câu hỏi
+          </p>
+        </div>
+      </header>
+
+      <h2 className="mt-14 text-xl font-semibold">Lộ trình</h2>
+      <ol className="mt-6 border-l-2 border-line">
+        {s.roadmap.map((stage, i) => (
+          <li key={stage.id} className="relative pb-8 pl-8 last:pb-0">
+            <span
+              aria-hidden
+              className="absolute top-0.5 -left-[0.8rem] grid h-6 w-6 place-items-center rounded-full bg-[var(--subject)] text-xs font-semibold text-white"
+            >
+              {i + 1}
+            </span>
+            <h3 className="font-semibold">{stage.title}</h3>
+            <ul className="mt-3 divide-y divide-line rounded-md border border-line bg-surface">
+              {stage.lessonIds.map((id) => {
+                const lesson = lessonById.get(id);
+                if (!lesson) return null;
+                return (
+                  <li
+                    key={id}
+                    className="flex items-center justify-between gap-4 px-4 py-3 text-sm"
+                  >
+                    <span>{lesson.title}</span>
+                    {lesson.minutes && (
+                      <span className="shrink-0 text-muted">{lesson.minutes} phút</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </li>
         ))}
-      </ul>
+      </ol>
     </main>
   );
 }
