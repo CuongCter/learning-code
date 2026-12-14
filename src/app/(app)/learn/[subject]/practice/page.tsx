@@ -5,7 +5,9 @@ import { getSubject, getSubjects } from "@/core/registry";
 import { ExercisePanel } from "@/core/ui/ExercisePanel";
 
 export function generateStaticParams() {
-  return getSubjects().map((s) => ({ subject: s.id }));
+  return getSubjects()
+    .filter((s) => (s.exercises ?? []).length > 0)
+    .map((s) => ({ subject: s.id }));
 }
 
 export default async function PracticePage({

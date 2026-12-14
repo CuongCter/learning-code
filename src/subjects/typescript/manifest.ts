@@ -6,6 +6,10 @@ export const typescript: SubjectManifest = {
   description: "Hệ thống kiểu của TypeScript, từ cơ bản đến nâng cao.",
   icon: "TS",
   color: "#3178c6",
+  kind: "language",
+  level: 2,
+  usedFor: ["Web", "Frontend", "Backend"],
+  prerequisites: ["javascript"],
   supports: ["lesson", "flashcard", "quiz", "exercise"],
   roadmap: [
     { id: "basics", title: "Cơ bản", lessonIds: ["intro", "basic-types"] },

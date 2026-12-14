@@ -8,14 +8,28 @@ export function LessonRow({
   lessonId,
   title,
   minutes,
+  soon,
 }: {
   subjectId: string;
   lessonId: string;
   title: string;
   minutes?: number;
+  soon?: boolean;
 }) {
   const { done } = useProgress();
   const isDone = done.has(lessonKey(subjectId, lessonId));
+
+  if (soon) {
+    return (
+      <div className="flex items-center justify-between gap-4 px-4 py-3 text-sm text-muted">
+        <span className="flex items-center gap-2.5">
+          <span aria-hidden className="h-4 w-4 shrink-0 rounded-full border border-dashed border-line" />
+          <span>{title}</span>
+        </span>
+        <span className="shrink-0">Sắp có</span>
+      </div>
+    );
+  }
 
   return (
     <Link

@@ -52,8 +52,14 @@ export function Sidebar({ subjects }: { subjects: SidebarSubject[] }) {
             </span>
           )}
         </Link>
-        <div className="hidden px-3 pt-6 pb-1 text-xs font-medium text-muted md:block">
+        <Link href="/subjects" className={itemClass(pathname.startsWith("/subjects"))}>
           Môn học
+        </Link>
+        <Link href="/paths" className={itemClass(pathname.startsWith("/paths"))}>
+          Lộ trình
+        </Link>
+        <div className="hidden px-3 pt-6 pb-1 text-xs font-medium text-muted md:block">
+          Đang học được
         </div>
         {subjects.map((s) => (
           <Link

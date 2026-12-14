@@ -1,8 +1,21 @@
-import type { SubjectManifest } from "./types";
-import { typescript } from "@/subjects/typescript/manifest";
+import type { CareerPath, SubjectKind, SubjectManifest } from "./types.ts";
+import { typescript } from "../subjects/typescript/manifest.ts";
+import { languageOutlines } from "../subjects/languages.ts";
+import { foundationOutlines } from "../subjects/foundations.ts";
+import { techOutlines } from "../subjects/techs.ts";
+import { careerPaths } from "../paths/paths.ts";
 
-/** Thêm môn mới: tạo thư mục subjects/<môn> rồi thêm 1 dòng vào đây. */
-const subjects: SubjectManifest[] = [typescript];
+/**
+ * Môn có nội dung đầy đủ nằm ở thư mục riêng (subjects/<môn>).
+ * Môn mới chỉ có sườn nằm trong languages.ts, foundations.ts, techs.ts.
+ * Khi viết xong một môn, xoá nó khỏi file sườn và thêm vào danh sách này.
+ */
+const subjects: SubjectManifest[] = [
+  typescript,
+  ...languageOutlines,
+  ...foundationOutlines,
+  ...techOutlines,
+];
 
 export function getSubjects(): SubjectManifest[] {
   return subjects;
@@ -10,4 +23,32 @@ export function getSubjects(): SubjectManifest[] {
 
 export function getSubject(id: string): SubjectManifest | undefined {
   return subjects.find((s) => s.id === id);
+}
+
+export function getSubjectsByKind(kind: SubjectKind): SubjectManifest[] {
+  return subjects.filter((s) => s.kind === kind);
+}
+
+/** Môn đã có ít nhất một bài đọc được. */
+export function isReady(s: SubjectManifest): boolean {
+  return s.lessons.some((l) => !l.soon);
+}
+
+export function getReadySubjects(): SubjectManifest[] {
+  return subjects.filter(isReady);
+}
+
+export function getPaths(): CareerPath[] {
+  return careerPaths;
+}
+
+export function getPath(id: string): CareerPath | undefined {
+  return careerPaths.find((p) => p.id === id);
+}
+
+/** Các lộ trình có chứa môn này. */
+export function getPathsForSubject(subjectId: string): CareerPath[] {
+  return careerPaths.filter((p) =>
+    p.stages.some((st) => st.items.some((it) => it.subjectId === subjectId)),
+  );
 }

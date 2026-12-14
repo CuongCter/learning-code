@@ -4,7 +4,9 @@ import { getSubject, getSubjects } from "@/core/registry";
 import { QuizRunner } from "@/core/ui/QuizRunner";
 
 export function generateStaticParams() {
-  return getSubjects().map((s) => ({ subject: s.id }));
+  return getSubjects()
+    .filter((s) => s.quizzes.length > 0)
+    .map((s) => ({ subject: s.id }));
 }
 
 export default async function QuizPage({

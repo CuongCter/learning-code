@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { CSSProperties } from "react";
-import { getSubject, getSubjects } from "@/core/registry";
+import { KIND_LABEL, LEVEL_LABEL } from "@/core/catalog";
+import { getPathsForSubject, getSubject, getSubjects, isReady } from "@/core/registry";
 import { LessonRow } from "@/core/ui/LessonRow";
 import { PracticeLinks } from "@/core/ui/PracticeLinks";
 import { SubjectProgress } from "@/core/ui/SubjectProgress";
@@ -18,6 +20,12 @@ export default async function SubjectPage({
   const s = getSubject(subject);
   if (!s) notFound();
   const lessonById = new Map(s.lessons.map((l) => [l.id, l]));
+  const ready = isReady(s);
+  const readableIds = s.lessons.filter((l) => !l.soon).map((l) => l.id);
+  const prerequisites = s.prerequisites
+    .map((id) => getSubject(id))
+    .filter((p) => p !== undefined);
+  const paths = getPathsForSubject(s.id);
 
   return (
     <main
@@ -37,21 +45,57 @@ export default async function SubjectPage({
             {s.description}
           </p>
           <p className="mt-3 text-sm text-muted">
-            {s.lessons.length} bài, {s.cards.length} thẻ, {s.quizzes.length} câu hỏi
+            {KIND_LABEL[s.kind]}, {LEVEL_LABEL[s.level].toLowerCase()}. Dùng cho {s.usedFor.join(", ")}.
           </p>
-          <div className="w-64 max-w-full">
-            <SubjectProgress subjectId={s.id} lessonIds={s.lessons.map((l) => l.id)} />
-          </div>
+          {ready ? (
+            <>
+              <p className="mt-1 text-sm text-muted">
+                {readableIds.length} bài, {s.cards.length} thẻ, {s.quizzes.length} câu hỏi
+              </p>
+              <div className="w-64 max-w-full">
+                <SubjectProgress subjectId={s.id} lessonIds={readableIds} />
+              </div>
+            </>
+          ) : (
+            <p className="mt-1 text-sm text-muted">
+              {s.lessons.length} bài đã lên danh sách, nội dung đang được soạn.
+            </p>
+          )}
         </div>
       </header>
 
-      <PracticeLinks
-        subjectId={s.id}
-        quizCount={s.quizzes.length}
-        exerciseIds={(s.exercises ?? []).map((e) => e.id)}
-      />
+      {prerequisites.length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-xl font-semibold">Nên học trước</h2>
+          <p className="mt-1 text-sm text-muted">
+            Những môn này giúp bạn hiểu bài của {s.title} dễ hơn.
+          </p>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {prerequisites.map((p) => (
+              <li key={p.id}>
+                <Link
+                  href={`/learn/${p.id}`}
+                  style={{ "--subject": p.color } as CSSProperties}
+                  className="flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-sm hover:bg-ink/[0.04]"
+                >
+                  <span aria-hidden className="h-4 w-1.5 rounded-full bg-[var(--subject)]" />
+                  {p.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-      <h2 className="mt-14 text-xl font-semibold">Lộ trình</h2>
+      {ready && (
+        <PracticeLinks
+          subjectId={s.id}
+          quizCount={s.quizzes.length}
+          exerciseIds={(s.exercises ?? []).map((e) => e.id)}
+        />
+      )}
+
+      <h2 className="mt-14 text-xl font-semibold">Chương trình học</h2>
       <ol className="mt-6 border-l-2 border-line">
         {s.roadmap.map((stage, i) => (
           <li key={stage.id} className="relative pb-8 pl-8 last:pb-0">
@@ -73,6 +117,7 @@ export default async function SubjectPage({
                       lessonId={lesson.id}
                       title={lesson.title}
                       minutes={lesson.minutes}
+                      soon={lesson.soon}
                     />
                   </li>
                 );
@@ -81,6 +126,26 @@ export default async function SubjectPage({
           </li>
         ))}
       </ol>
+
+      {paths.length > 0 && (
+        <section className="mt-14">
+          <h2 className="text-xl font-semibold">Nằm trong lộ trình</h2>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {paths.map((p) => (
+              <li key={p.id}>
+                <Link
+                  href={`/paths/${p.id}`}
+                  style={{ "--subject": p.color } as CSSProperties}
+                  className="flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-sm hover:bg-ink/[0.04]"
+                >
+                  <span aria-hidden className="h-4 w-1.5 rounded-full bg-[var(--subject)]" />
+                  {p.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </main>
   );
 }

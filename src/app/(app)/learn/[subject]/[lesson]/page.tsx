@@ -6,7 +6,7 @@ import { LessonDoneButton } from "@/core/ui/LessonDoneButton";
 
 export function generateStaticParams() {
   return getSubjects().flatMap((s) =>
-    s.lessons.map((l) => ({ subject: s.id, lesson: l.id })),
+    s.lessons.filter((l) => !l.soon).map((l) => ({ subject: s.id, lesson: l.id })),
   );
 }
 
@@ -17,12 +17,13 @@ export default async function LessonPage({
 }) {
   const { subject, lesson: lessonId } = await params;
   const s = getSubject(subject);
-  const index = s ? s.lessons.findIndex((l) => l.id === lessonId) : -1;
+  const readable = s ? s.lessons.filter((l) => !l.soon) : [];
+  const index = readable.findIndex((l) => l.id === lessonId);
   if (!s || index < 0) notFound();
 
-  const lesson = s.lessons[index];
-  const prev = s.lessons[index - 1];
-  const next = s.lessons[index + 1];
+  const lesson = readable[index];
+  const prev = readable[index - 1];
+  const next = readable[index + 1];
 
   // Chỉ import file đã được khai báo trong manifest (đã kiểm tra ở trên).
   const { default: Content } = await import(

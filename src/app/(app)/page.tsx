@@ -1,12 +1,14 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { getSubjects } from "@/core/registry";
+import { getPaths, getReadySubjects, getSubjects } from "@/core/registry";
 import { ReviewLine } from "@/core/ui/ReviewLine";
 import { StreakLine } from "@/core/ui/StreakLine";
 import { SubjectProgress } from "@/core/ui/SubjectProgress";
 
 export default function Dashboard() {
-  const subjects = getSubjects();
+  const subjects = getReadySubjects();
+  const total = getSubjects().length;
+  const pathCount = getPaths().length;
   return (
     <main className="mx-auto w-full max-w-4xl px-5 py-10 md:px-10 md:py-14">
       <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
@@ -29,7 +31,7 @@ export default function Dashboard() {
               href={`/learn/${s.id}`}
               className="group block"
               style={{ "--subject": s.color ?? "var(--accent)" } as CSSProperties}
-              aria-label={`${s.title}: ${s.lessons.length} bài, ${s.cards.length} thẻ, ${s.quizzes.length} câu hỏi`}
+              aria-label={`${s.title}: ${s.lessons.filter((l) => !l.soon).length} bài, ${s.cards.length} thẻ, ${s.quizzes.length} câu hỏi`}
             >
               <span className="spine">
                 <span className="font-mono text-sm font-semibold">{s.icon}</span>
@@ -38,11 +40,13 @@ export default function Dashboard() {
             </Link>
           </li>
         ))}
-        <li
-          className="shelf-in mb-0 grid h-[17rem] w-[5.5rem] place-items-center rounded-t-lg border-2 border-dashed border-line px-2 text-center text-xs text-muted"
-          style={{ "--i": subjects.length } as CSSProperties}
-        >
-          Chỗ cho môn tiếp theo
+        <li className="shelf-in" style={{ "--i": subjects.length } as CSSProperties}>
+          <Link
+            href="/subjects"
+            className="grid h-[17rem] w-[5.5rem] place-items-center rounded-t-lg border-2 border-dashed border-line px-2 text-center text-xs text-muted hover:border-ink hover:text-ink"
+          >
+            Xem thêm {total - subjects.length} môn đang soạn
+          </Link>
         </li>
       </ul>
 
@@ -61,12 +65,33 @@ export default function Dashboard() {
             </Link>
             <p className="mt-0.5 text-sm text-muted">{s.description}</p>
             <p className="mt-1 text-xs text-muted">
-              {s.lessons.length} bài, {s.cards.length} thẻ, {s.quizzes.length} câu hỏi
+              {s.lessons.filter((l) => !l.soon).length} bài, {s.cards.length} thẻ, {s.quizzes.length} câu hỏi
             </p>
-            <SubjectProgress subjectId={s.id} lessonIds={s.lessons.map((l) => l.id)} />
+            <SubjectProgress subjectId={s.id} lessonIds={s.lessons.filter((l) => !l.soon).map((l) => l.id)} />
           </li>
         ))}
       </ul>
+
+      <section className="mt-14 grid gap-4 sm:grid-cols-2">
+        <Link
+          href="/paths"
+          className="block rounded-md border border-line bg-surface px-5 py-4 hover:bg-ink/[0.04]"
+        >
+          <span className="block font-semibold">Chọn lộ trình theo nghề</span>
+          <span className="mt-1 block text-sm text-muted">
+            {pathCount} lộ trình, từ Frontend đến AI, xếp sẵn thứ tự môn nên học.
+          </span>
+        </Link>
+        <Link
+          href="/subjects"
+          className="block rounded-md border border-line bg-surface px-5 py-4 hover:bg-ink/[0.04]"
+        >
+          <span className="block font-semibold">Xem tất cả môn học</span>
+          <span className="mt-1 block text-sm text-muted">
+            {total} môn gồm ngôn ngữ, kiến thức nền và công nghệ.
+          </span>
+        </Link>
+      </section>
     </main>
   );
 }
