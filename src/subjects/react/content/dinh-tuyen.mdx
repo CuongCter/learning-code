@@ -1,0 +1,202 @@
+Một ứng dụng thật có nhiều "trang": danh sách môn, chi tiết một bài, trang cá nhân. **Định tuyến** (routing) là cơ chế ánh xạ địa chỉ URL sang component cần hiển thị, và cập nhật giao diện khi URL đổi **mà không tải lại cả trang**. Bài này giải thích khái niệm, rồi cho ví dụ với thư viện React Router.
+
+## Trang truyền thống và ứng dụng một trang
+
+Trang web truyền thống: mỗi lần bấm liên kết, trình duyệt xin máy chủ một file HTML mới và vẽ lại toàn bộ trang.
+
+Ứng dụng một trang (SPA, single page application): trình duyệt tải HTML và JavaScript **một lần**. Khi bạn bấm liên kết, JavaScript chặn hành vi mặc định, **đổi URL bằng History API** và React hiển thị component tương ứng. Nhờ vậy chuyển trang tức thì và giữ được state ở những phần không đổi (thanh điều hướng, trình phát nhạc).
+
+```js
+// Cơ chế bên dưới: đổi URL không tải lại trang
+history.pushState({}, "", "/mon/javascript");
+window.addEventListener("popstate", () => {
+  // bấm nút Back/Forward: đọc location.pathname rồi hiển thị đúng thứ
+});
+```
+
+Bạn hầu như không bao giờ tự viết phần này, mà dùng thư viện hoặc framework.
+
+## Hai họ giải pháp
+
+| Giải pháp | Mô tả | Khi nào |
+| --- | --- | --- |
+| Framework có sẵn định tuyến (Next.js, Remix, TanStack Start) | Định tuyến dựa trên cấu trúc thư mục, kèm render phía máy chủ, tải dữ liệu, tối ưu build | Ứng dụng mới cần SEO, tốc độ tải đầu tốt, backend tích hợp |
+| Thư viện định tuyến (React Router, TanStack Router) | Bạn tự cấu hình route trong code; chủ yếu render phía trình duyệt | Ứng dụng một trang, công cụ nội bộ, thêm vào dự án Vite |
+
+Ứng dụng bạn đang dùng để học là Next.js, nơi mỗi thư mục trong `app/` là một đoạn đường dẫn và `page.tsx` là trang. Khái niệm bên dưới giống nhau ở mọi công cụ.
+
+## Khái niệm chung
+
+1. **Route**: một cặp "mẫu đường dẫn" và component, ví dụ `/mon/:monId` hiển thị `TrangMon`.
+2. **Tham số động** (`:monId`): phần thay đổi của đường dẫn, component đọc được.
+3. **Route lồng nhau**: một khung chung (header, sidebar) bao các trang con; trang con chỉ thay phần nội dung.
+4. **Link**: điều hướng không tải lại trang.
+5. **Query string** (`?trang=2&sapXep=moi`): trạng thái chia sẻ được qua URL.
+6. **Trang 404** cho đường dẫn không khớp.
+
+## Ví dụ với React Router
+
+```bash
+npm install react-router
+```
+
+```jsx
+import { createBrowserRouter, Outlet, Link, NavLink, useParams } from "react-router";
+import { RouterProvider } from "react-router/dom";
+
+function Khung() {
+  return (
+    <>
+      <header>
+        <nav aria-label="Menu chính">
+          <NavLink to="/">Trang chủ</NavLink>
+          <NavLink to="/mon">Môn học</NavLink>
+        </nav>
+      </header>
+      <main>
+        <Outlet />                       {/* nơi hiển thị route con */}
+      </main>
+    </>
+  );
+}
+
+function TrangChu() {
+  return <h1>Hôm nay học gì?</h1>;
+}
+
+function DanhSachMon() {
+  return (
+    <ul>
+      <li><Link to="/mon/javascript">JavaScript</Link></li>
+      <li><Link to="/mon/react">React</Link></li>
+    </ul>
+  );
+}
+
+function ChiTietMon() {
+  const { monId } = useParams();         // đọc tham số động từ URL
+  return <h1>Môn: {monId}</h1>;
+}
+
+function KhongTimThay() {
+  return <h1>Không tìm thấy trang này</h1>;
+}
+
+const router = createBrowserRouter([
+  {
+    path: "/",
+    element: <Khung />,
+    children: [
+      { index: true, element: <TrangChu /> },
+      { path: "mon", element: <DanhSachMon /> },
+      { path: "mon/:monId", element: <ChiTietMon /> },
+      { path: "*", element: <KhongTimThay /> },
+    ],
+  },
+]);
+
+export default function App() {
+  return <RouterProvider router={router} />;
+}
+```
+
+Các điểm cần nhớ:
+
+- `Link` và `NavLink` thay cho thẻ `a` khi điều hướng trong ứng dụng. `NavLink` tự thêm trạng thái "đang ở trang này" (`aria-current="page"`) để bạn tô khác đi. Liên kết ra ngoài trang vẫn dùng `a` thường.
+- `Outlet` đánh dấu nơi route con hiển thị bên trong route cha, nhờ đó header không bị dựng lại khi đổi trang.
+- `useParams` lấy `:monId`; nó luôn là **chuỗi**.
+- API của React Router thay đổi giữa các phiên bản lớn; hãy đối chiếu tài liệu chính thức của phiên bản bạn cài, nhất là phần tải dữ liệu (loader, action) mà ví dụ trên cố ý lược bỏ.
+
+## Query string là state trong URL
+
+Bộ lọc, trang đang xem, từ khoá tìm kiếm nên nằm trong URL để **chia sẻ, đánh dấu và dùng nút Back được**:
+
+```jsx
+import { useSearchParams } from "react-router";
+
+function TimKiem() {
+  const [tham, setTham] = useSearchParams();
+  const tuKhoa = tham.get("q") ?? "";
+  const trang = Number(tham.get("trang") ?? 1);
+
+  return (
+    <>
+      <input
+        value={tuKhoa}
+        onChange={(e) => setTham({ q: e.target.value, trang: "1" })}
+        aria-label="Tìm bài học"
+      />
+      <p>Trang {trang}</p>
+      <button onClick={() => setTham({ q: tuKhoa, trang: String(trang + 1) })}>Trang sau</button>
+    </>
+  );
+}
+```
+
+Quy tắc: nếu người dùng muốn gửi cho bạn bè "đúng trạng thái này", trạng thái đó nên nằm trong URL, không nằm trong `useState`.
+
+## Điều hướng bằng code và bảo vệ route
+
+```jsx
+import { useNavigate, Navigate } from "react-router";
+
+function FormDangNhap({ nguoiDung }) {
+  const dieuHuong = useNavigate();
+
+  async function xuLyGui(e) {
+    e.preventDefault();
+    await dangNhap(/* ... */);
+    dieuHuong("/mon", { replace: true });   // replace: không để trang đăng nhập trong lịch sử
+  }
+  /* ... */
+}
+
+function TrangRiengTu({ nguoiDung, children }) {
+  if (!nguoiDung) return <Navigate to="/dang-nhap" replace />;
+  return children;
+}
+```
+
+Hãy nhớ: chặn route ở giao diện chỉ để **trải nghiệm**, không phải bảo mật. Dữ liệu nhạy cảm phải được máy chủ kiểm tra quyền ở mỗi request.
+
+## Khả năng tiếp cận khi đổi trang
+
+Ứng dụng một trang không tải lại trang, nên trình đọc màn hình không biết nội dung vừa đổi. Cần làm:
+
+- **Cập nhật `document.title`** cho mỗi trang (framework thường có sẵn cách khai báo).
+- **Đưa focus** về tiêu đề chính hoặc vùng nội dung sau khi chuyển trang.
+- **Dùng `Link` thật** (thẻ `a`) để chuột phải, mở tab mới, bàn phím đều hoạt động. Đừng dùng `div onClick={() => navigate(...)}`.
+
+## Tổ chức route cho ứng dụng lớn
+
+- Đặt tên route theo **tài nguyên**: `/mon`, `/mon/:id`, `/mon/:id/bai/:baiId`.
+- Chia code theo route (**code splitting**) để người dùng chỉ tải phần cần: `React.lazy` cùng `Suspense` hoặc tính năng tương ứng của framework.
+- Giữ logic tải dữ liệu **gần route** của nó.
+
+```jsx
+import { lazy, Suspense } from "react";
+
+const TrangBieuDo = lazy(() => import("./TrangBieuDo.jsx"));
+
+<Suspense fallback={<p role="status">Đang tải trang...</p>}>
+  <TrangBieuDo />
+</Suspense>
+```
+
+## Lỗi thường gặp
+
+- **Dùng thẻ `a` thường để điều hướng nội bộ**: tải lại cả trang, mất state.
+- **Quên route `*`** cho trang 404.
+- **Coi `useParams` trả về số**: nó là chuỗi.
+- **Lưu bộ lọc trong state** thay vì URL, người dùng tải lại là mất.
+- **Không cập nhật tiêu đề hay focus** khi đổi trang.
+- **Tin vào chặn route ở trình duyệt** như một lớp bảo mật.
+- **Mở trực tiếp URL con trên máy chủ tĩnh gặp 404**: máy chủ phải trả về `index.html` cho mọi đường dẫn của SPA.
+
+## Tóm tắt
+
+- Định tuyến ánh xạ URL sang component và đổi trang không tải lại; bên dưới là History API.
+- Route có thể có tham số động, lồng nhau qua `Outlet`, và có route `*` cho 404.
+- Dùng `Link` cho điều hướng nội bộ; trạng thái chia sẻ được đặt trong query string.
+- Chặn route ở giao diện không thay thế kiểm tra quyền ở máy chủ.
+- Cập nhật tiêu đề và focus khi chuyển trang; kiểm tra tài liệu của phiên bản router bạn dùng.

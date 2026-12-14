@@ -1,0 +1,183 @@
+Hook cho phép bạn không chỉ dùng mà còn **tự tạo** công cụ của riêng mình. Khi hai component cùng cần một đoạn logic có state hoặc effect, bạn gói nó vào một **hook tự viết** (custom hook) và dùng lại, thay vì sao chép.
+
+## Hook tự viết là gì
+
+Một hook tự viết chỉ là **hàm JavaScript có tên bắt đầu bằng `use`** và bên trong có gọi các hook khác. Không có cú pháp đặc biệt nào.
+
+```jsx
+// Trước: logic đếm nằm trong component
+function DemA() {
+  const [dem, setDem] = useState(0);
+  return <button onClick={() => setDem(dem + 1)}>{dem}</button>;
+}
+
+// Sau: gói thành hook, dùng ở nhiều nơi
+function useBoDem(batDau = 0) {
+  const [dem, setDem] = useState(batDau);
+  const tang = () => setDem((d) => d + 1);
+  const giam = () => setDem((d) => d - 1);
+  const datLai = () => setDem(batDau);
+  return { dem, tang, giam, datLai };
+}
+
+function DemB() {
+  const { dem, tang, giam } = useBoDem(10);
+  return (
+    <>
+      <button onClick={giam}>-</button> {dem} <button onClick={tang}>+</button>
+    </>
+  );
+}
+```
+
+**Mỗi lần gọi hook có state riêng.** Hai component cùng gọi `useBoDem()` có hai bộ đếm độc lập; hook chia sẻ **logic**, không chia sẻ **dữ liệu**. Muốn chia sẻ dữ liệu thì dùng Context.
+
+## Luật của Hook
+
+Có hai quy tắc, và linter `eslint-plugin-react-hooks` kiểm tra giúp bạn:
+
+1. **Chỉ gọi hook ở cấp cao nhất** của component hoặc của hook khác. Không gọi trong `if`, vòng lặp, hàm lồng hay sau `return` sớm. React nhận ra từng hook theo **thứ tự gọi** nên thứ tự phải giống nhau mỗi lần render.
+2. **Chỉ gọi hook trong component hàm hoặc trong hook tự viết**, không gọi trong hàm JavaScript thường.
+
+```jsx
+function Sai({ coThongBao }) {
+  if (coThongBao) {
+    const [n, setN] = useState(0);   // SAI: gọi có điều kiện
+  }
+}
+```
+
+## Ví dụ 1: useLocalStorage
+
+Giữ state đồng bộ với `localStorage`, ví dụ nhớ giao diện sáng tối giữa các lần mở trang:
+
+```jsx
+function useLocalStorage(khoa, giaTriDau) {
+  const [giaTri, setGiaTri] = useState(() => {
+    try {
+      const daLuu = localStorage.getItem(khoa);
+      return daLuu === null ? giaTriDau : JSON.parse(daLuu);
+    } catch {
+      return giaTriDau;                    // JSON hỏng hoặc bị chặn lưu trữ
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(khoa, JSON.stringify(giaTri));
+    } catch {
+      // đầy bộ nhớ hoặc chế độ riêng tư: bỏ qua, ứng dụng vẫn chạy
+    }
+  }, [khoa, giaTri]);
+
+  return [giaTri, setGiaTri];
+}
+
+function CaiDat() {
+  const [giaoDien, setGiaoDien] = useLocalStorage("giao-dien", "sang");
+  return <button onClick={() => setGiaoDien(giaoDien === "sang" ? "toi" : "sang")}>{giaoDien}</button>;
+}
+```
+
+Hai kỹ thuật cần để ý:
+
+- **Khởi tạo lười** `useState(() => ...)`: truyền **hàm** thay vì giá trị, React chỉ gọi nó ở lần render đầu. Tránh đọc `localStorage` và parse JSON ở mỗi lần render.
+- Hook trả về mảng `[giaTri, setGiaTri]` giống `useState`, nên dùng nó thay `useState` mà không phải đổi thói quen.
+
+Lưu ý với framework render phía máy chủ (như Next.js): `localStorage` không tồn tại ở máy chủ, nên đọc nó khi render lần đầu gây lệch giữa HTML của máy chủ và trình duyệt (lỗi hydration). Trường hợp đó phải đọc trong `useEffect` hoặc tạm hiển thị giá trị mặc định.
+
+## Ví dụ 2: useDebounce
+
+Chỉ cập nhật giá trị sau khi người dùng ngừng gõ một lúc, dùng lại ý tưởng debounce ở bài closure:
+
+```jsx
+function useDebounce(giaTri, doTreMs = 300) {
+  const [giaTriTre, setGiaTriTre] = useState(giaTri);
+
+  useEffect(() => {
+    const hen = setTimeout(() => setGiaTriTre(giaTri), doTreMs);
+    return () => clearTimeout(hen);          // gõ tiếp thì huỷ hẹn cũ
+  }, [giaTri, doTreMs]);
+
+  return giaTriTre;
+}
+
+function TimKiemBai() {
+  const [tuKhoa, setTuKhoa] = useState("");
+  const tuKhoaTre = useDebounce(tuKhoa, 300);
+
+  useEffect(() => {
+    if (!tuKhoaTre) return;
+    console.log("Gọi API tìm:", tuKhoaTre);  // chỉ chạy khi ngừng gõ 300ms
+  }, [tuKhoaTre]);
+
+  return <input value={tuKhoa} onChange={(e) => setTuKhoa(e.target.value)} />;
+}
+```
+
+Gõ "react" nhanh sẽ chỉ gọi API một lần với "react" chứ không phải năm lần.
+
+## Ví dụ 3: useFetch
+
+Gói mẫu tải dữ liệu đã học ở bài useEffect, để mọi nơi dùng chung:
+
+```jsx
+function useFetch(url) {
+  const [trangThai, setTrangThai] = useState({ loai: "dang-tai" });
+
+  useEffect(() => {
+    const huy = new AbortController();
+    setTrangThai({ loai: "dang-tai" });
+
+    fetch(url, { signal: huy.signal })
+      .then((r) => {
+        if (!r.ok) throw new Error("Máy chủ trả " + r.status);
+        return r.json();
+      })
+      .then((du) => setTrangThai({ loai: "xong", du }))
+      .catch((e) => {
+        if (e.name !== "AbortError") setTrangThai({ loai: "loi", thongDiep: e.message });
+      });
+
+    return () => huy.abort();
+  }, [url]);
+
+  return trangThai;
+}
+
+function DanhSachMon() {
+  const kq = useFetch("/api/mon");
+
+  if (kq.loai === "dang-tai") return <p role="status">Đang tải...</p>;
+  if (kq.loai === "loi") return <p role="alert">Không tải được: {kq.thongDiep}</p>;
+  return <ul>{kq.du.map((m) => <li key={m.id}>{m.ten}</li>)}</ul>;
+}
+```
+
+Dùng chuỗi `.then` ở đây để thấy rằng không cần hàm `async` bên trong effect. Trong dự án thật, hãy cân nhắc dùng thư viện đã có (TanStack Query, SWR) thay vì tự viết `useFetch` đầy đủ, vì chúng xử lý nhiều tình huống hơn: bộ nhớ đệm, chia sẻ request, thử lại.
+
+## Thiết kế hook tốt
+
+- **Một hook một việc**, tên nói rõ nó làm gì: `useDebounce`, `useLocalStorage`, `useMediaQuery`.
+- **Đầu vào và đầu ra rõ ràng**: nhận tham số, trả về giá trị hoặc cặp `[giaTri, hamDoi]`. Hook không nên giấu tác dụng phụ bất ngờ.
+- **Bao đủ phụ thuộc** trong effect bên trong hook: người dùng hook không cần biết bạn dùng effect.
+- **Tên có `use` là lời cam kết**: nó có thể dùng hook bên trong, nên phải tuân luật của Hook. Hàm không dùng hook thì đừng đặt tên `use...`.
+- **Kiểm thử** hook qua một component thử hoặc `renderHook` của React Testing Library (xem bài Kiểm thử).
+
+Phần logic không liên quan đến React (tính toán, biến đổi dữ liệu) nên là hàm thuần khiết riêng, dễ kiểm thử, rồi hook chỉ làm nhiệm vụ nối nó với state.
+
+## Lỗi thường gặp
+
+- **Hook tự viết không bắt đầu bằng `use`**: linter không kiểm tra luật Hook cho nó.
+- **Gọi hook có điều kiện** hoặc trong vòng lặp.
+- **Tưởng hook chia sẻ state** giữa các component: mỗi lần gọi có state riêng.
+- **Hook phụ thuộc đối tượng hoặc hàm mới mỗi lần render** làm effect chạy lại liên tục.
+- **Quên dọn dẹp** timer, request, listener bên trong hook.
+
+## Tóm tắt
+
+- Hook tự viết là hàm bắt đầu bằng `use`, gói logic có state hoặc effect để dùng lại.
+- Luật Hook: gọi ở cấp cao nhất và chỉ trong component hoặc hook.
+- Mỗi lần gọi hook có state riêng; chia sẻ logic, không chia sẻ dữ liệu.
+- Mẫu hay dùng: `useLocalStorage` (khởi tạo lười), `useDebounce`, `useFetch`.
+- Một hook một việc, tên rõ ràng, nhớ dọn dẹp.

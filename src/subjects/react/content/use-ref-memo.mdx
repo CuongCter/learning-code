@@ -1,0 +1,172 @@
+Sau `useState` và `useEffect`, còn ba công cụ bạn sẽ gặp thường xuyên: `useRef` để giữ giá trị không kích hoạt render, `useMemo` và `useCallback` để ghi nhớ kết quả tính toán. Bài này nói rõ khi nào nên dùng và, quan trọng không kém, khi nào **không** nên.
+
+## useRef: giữ giá trị không gây render
+
+`useRef` trả về một đối tượng `{ current: ... }` tồn tại suốt vòng đời component. Thay đổi `ref.current` **không** làm React vẽ lại.
+
+Hai cách dùng chính.
+
+### 1. Truy cập phần tử DOM
+
+```jsx
+import { useRef } from "react";
+
+function OTimKiem() {
+  const oNhap = useRef(null);
+
+  function xoaVaFocus() {
+    oNhap.current.value = "";
+    oNhap.current.focus();
+  }
+
+  return (
+    <>
+      <input ref={oNhap} placeholder="Tìm bài học" aria-label="Tìm bài học" />
+      <button onClick={xoaVaFocus}>Xoá</button>
+    </>
+  );
+}
+```
+
+Gắn `ref={oNhap}` vào phần tử, sau khi hiển thị `oNhap.current` là phần tử DOM thật. Dùng cho những việc React không điều khiển bằng state: focus, cuộn, đo kích thước, phát video. Trong React 19 `ref` là một prop bình thường nên component hàm nhận `ref` trực tiếp mà không cần `forwardRef`.
+
+### 2. Lưu giá trị "ngầm" giữa các lần render
+
+```jsx
+function DemNguoc() {
+  const [giay, setGiay] = useState(10);
+  const idHen = useRef(null);
+
+  function bat() {
+    if (idHen.current) return;                    // đã chạy rồi
+    idHen.current = setInterval(() => setGiay((g) => g - 1), 1000);
+  }
+  function dung() {
+    clearInterval(idHen.current);
+    idHen.current = null;
+  }
+
+  return (
+    <>
+      <p>{giay}</p>
+      <button onClick={bat}>Bắt đầu</button>
+      <button onClick={dung}>Dừng</button>
+    </>
+  );
+}
+```
+
+Id của bộ hẹn giờ không ảnh hưởng gì đến giao diện, nên không cần là state.
+
+**Quy tắc:** nếu giá trị làm thay đổi những gì hiển thị, dùng `state`. Nếu chỉ là thứ "ghi nhớ ngầm" (id hẹn giờ, phần tử DOM, giá trị trước), dùng `ref`. Đừng đọc hay ghi `ref.current` trong lúc render (trừ khởi tạo lần đầu), vì nó phá tính thuần khiết.
+
+## Render lại và chi phí
+
+Khi state của một component đổi, React render lại component đó **và toàn bộ con của nó** theo mặc định. Hầu hết lúc điều này nhanh đến mức bạn không thấy. Đừng tối ưu vì "nghe nói nên làm". Chỉ tối ưu khi **đo** thấy chậm (React DevTools Profiler cho biết component nào render lâu).
+
+Hai nguyên nhân chậm thật sự thường gặp:
+
+1. Một phép tính **đắt** chạy lại mỗi lần render.
+2. Một danh sách **rất dài** render lại không cần thiết.
+
+## useMemo: ghi nhớ kết quả tính toán
+
+```jsx
+import { useMemo, useState } from "react";
+
+function TimMon({ dsMon }) {
+  const [tuKhoa, setTuKhoa] = useState("");
+  const [dark, setDark] = useState(false);
+
+  // boDau: hàm bỏ dấu tiếng Việt đã viết ở bài Chuỗi và biểu thức chính quy
+  const ketQua = useMemo(
+    () => dsMon.filter((m) => boDau(m.ten).includes(boDau(tuKhoa))),
+    [dsMon, tuKhoa],
+  );
+
+  return (
+    <div className={dark ? "toi" : "sang"}>
+      <button onClick={() => setDark(!dark)}>Đổi giao diện</button>
+      <input value={tuKhoa} onChange={(e) => setTuKhoa(e.target.value)} />
+      <p>{ketQua.length} kết quả</p>
+    </div>
+  );
+}
+```
+
+`useMemo(tinh, phuThuoc)` chỉ chạy lại `tinh` khi một giá trị trong `phuThuoc` đổi; còn lại trả về kết quả đã lưu. Ở ví dụ, bấm "Đổi giao diện" không làm lọc lại danh sách.
+
+Quan trọng: `useMemo` là **tối ưu hiệu năng, không phải bảo đảm ngữ nghĩa**. Code phải đúng kể cả khi React quên kết quả đã nhớ.
+
+## useCallback: ghi nhớ một hàm
+
+Hàm tạo trong component là hàm **mới ở mỗi lần render**. `useCallback` giữ nguyên cùng một hàm giữa các lần render nếu phụ thuộc không đổi:
+
+```jsx
+const chonBai = useCallback((id) => {
+  setBaiDangChon(id);
+}, []);
+```
+
+Nó chỉ có ích khi hàm đó:
+
+- được truyền cho component con bọc trong `memo` (xem dưới), hoặc
+- nằm trong mảng phụ thuộc của một effect hoặc `useMemo` khác.
+
+Dùng riêng nó mà không có hai điều kiện đó thì không đem lại lợi ích gì, chỉ thêm code.
+
+## memo: bỏ qua render của con khi props không đổi
+
+```jsx
+import { memo } from "react";
+
+const MucBai = memo(function MucBai({ bai, khiChon }) {
+  console.log("render", bai.ten);
+  return <li onClick={() => khiChon(bai.id)}>{bai.ten}</li>;
+});
+```
+
+`memo` so sánh props lần này với lần trước (so sánh nông); nếu giống hệt, React bỏ qua render component. Nó chỉ hiệu quả khi props **ổn định**: `bai` giữ nguyên tham chiếu và `khiChon` được `useCallback`. Đưa vào một đối tượng hoặc hàm mới mỗi lần render thì `memo` không bao giờ bỏ qua được.
+
+## React Compiler
+
+React Compiler là công cụ tự động thêm việc ghi nhớ khi build, nên trong các dự án đã bật nó, bạn gần như không phải viết `useMemo`, `useCallback`, `memo` bằng tay. Khi đó quy tắc đơn giản là: **viết component thuần khiết, không sửa state, và để compiler lo tối ưu**. Dự án chưa bật vẫn cần hiểu ba công cụ ở trên để đọc code cũ và xử lý điểm nghẽn thật.
+
+## Thứ tự ưu tiên khi thấy chậm
+
+1. **Đo** bằng Profiler, đừng đoán.
+2. **Đưa state xuống gần nơi dùng** để ít component bị render lại. Đây thường hiệu quả nhất và không tốn code.
+3. **Tách phần chậm ra component riêng** để bọc `memo`.
+4. Dùng `useMemo` cho phép tính thật sự đắt.
+5. **Ảo hoá danh sách dài** (chỉ render phần đang nhìn thấy) bằng thư viện như TanStack Virtual hoặc react-window.
+
+```jsx
+// Ví dụ bước 2: state gõ chữ nằm trong chính ô nhập, không kéo cả trang render lại
+function OTimKiemCucBo({ khiTim }) {
+  const [tuKhoa, setTuKhoa] = useState("");
+  return (
+    <input
+      value={tuKhoa}
+      onChange={(e) => {
+        setTuKhoa(e.target.value);
+        khiTim(e.target.value);
+      }}
+    />
+  );
+}
+```
+
+## Lỗi thường gặp
+
+- **Dùng `ref` thay `state`** cho giá trị cần hiển thị: giao diện không cập nhật.
+- **Đọc hoặc ghi `ref.current` trong lúc render**.
+- **Rải `useMemo`, `useCallback` khắp nơi** mà không đo: code rối, lợi ích gần bằng không.
+- **Bọc `memo` nhưng truyền đối tượng hoặc hàm mới mỗi lần**: không có tác dụng.
+- **Dựa vào `useMemo` để đảm bảo giá trị đúng** thay vì chỉ để tăng tốc.
+
+## Tóm tắt
+
+- `useRef` giữ giá trị và phần tử DOM mà không gây render; giá trị cần hiển thị thì dùng state.
+- `useMemo` nhớ kết quả tính toán đắt, `useCallback` nhớ hàm, `memo` bỏ qua render khi props không đổi.
+- Chỉ tối ưu sau khi đo; ưu tiên đưa state xuống gần nơi dùng và ảo hoá danh sách dài.
+- React Compiler tự lo ghi nhớ trong dự án đã bật; viết component thuần khiết là điều kiện.

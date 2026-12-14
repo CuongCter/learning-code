@@ -1,0 +1,161 @@
+Khi ứng dụng lớn lên, câu hỏi khó nhất không còn là "viết component thế nào" mà là **"dữ liệu này nên sống ở đâu"**. Đặt sai chỗ, bạn phải chuyền props qua nhiều tầng, cập nhật lệch nhau, hoặc render lại cả trang. Bài này cho bạn một cách phân loại state để chọn đúng nơi.
+
+## Bốn loại state
+
+Không phải mọi "dữ liệu" đều cùng bản chất. Phân loại trước, rồi chọn công cụ:
+
+| Loại | Ví dụ | Nơi nên sống |
+| --- | --- | --- |
+| **State giao diện cục bộ** | Hộp thoại đang mở, tab đang chọn, nội dung ô nhập đang gõ | `useState` trong chính component |
+| **State dùng chung giữa vài component** | Bộ lọc dùng cho cả ô lọc và danh sách | Nâng lên cha gần nhất |
+| **State toàn ứng dụng của client** | Giao diện sáng tối, người dùng đăng nhập, giỏ hàng | Context (cộng reducer), hoặc thư viện store |
+| **Dữ liệu từ máy chủ** | Danh sách bài, hồ sơ người dùng, kết quả tìm kiếm | Thư viện dữ liệu máy chủ, hoặc tải dữ liệu của framework |
+| **State trong URL** | Trang, bộ lọc, từ khoá có thể chia sẻ | Query string và tham số route |
+
+Sai lầm phổ biến nhất là **nhét tất cả vào một store toàn cục** vì tiện, rồi mọi component bị kéo vào nhau.
+
+## Nguyên tắc 1: đặt state sát nơi dùng nhất
+
+State nên nằm ở **component thấp nhất** mà vẫn bao được mọi nơi cần nó. Chỉ nâng lên khi có component thứ hai cần dùng.
+
+```jsx
+// State của hộp thoại chỉ nút này cần: để ngay trong nó
+function NutXoa({ onXoa }) {
+  const [moHop, setMoHop] = useState(false);
+  /* ... */
+}
+```
+
+Lợi ích: ít component phải render lại, ít props chuyền, dễ xoá hoặc di chuyển component mà không vỡ chỗ khác.
+
+## Nguyên tắc 2: một nguồn sự thật
+
+Mỗi mẩu thông tin chỉ nên được lưu **một lần**. Mọi thứ suy ra được thì tính ra, không lưu thêm.
+
+```jsx
+// Hai nơi lưu cùng thông tin: sớm muộn sẽ lệch
+const [dsViec, setDsViec] = useState([]);
+const [soViecChuaXong, setSoViecChuaXong] = useState(0);
+
+// Một nguồn, phần còn lại tính ra
+const soChuaXong = dsViec.filter((v) => !v.xong).length;
+```
+
+Với dữ liệu quan hệ (bài thuộc môn, bình luận thuộc bài), lưu theo dạng **chuẩn hoá**: tham chiếu bằng id thay vì sao chép đối tượng lồng nhau.
+
+```jsx
+// Dễ lệch: tên môn lặp ở từng bài
+const bai = [{ id: 1, ten: "Closure", mon: { id: "js", ten: "JavaScript" } }];
+
+// Chuẩn hoá: tên môn lưu một chỗ
+const mon = { js: { id: "js", ten: "JavaScript" } };
+const bai2 = [{ id: 1, ten: "Closure", monId: "js" }];
+```
+
+## Dữ liệu từ máy chủ không phải state của client
+
+Danh sách bài tải từ API có những đặc điểm khác hẳn state cục bộ: **thuộc về máy chủ**, có thể **cũ**, nhiều component cần cùng lúc, cần **tải lại**, **bộ nhớ đệm**, **thử lại khi lỗi**. Tự quản lý bằng `useState` và `useEffect` ở mọi nơi dẫn tới code lặp và nhiều lỗi race condition.
+
+Cách làm hiện đại là dùng **thư viện dữ liệu máy chủ** (TanStack Query, SWR) hoặc tải dữ liệu tích hợp trong framework. Ý tưởng chung:
+
+```jsx
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+
+function DanhSachBai({ monId }) {
+  const { data, isPending, error } = useQuery({
+    queryKey: ["bai", monId],                       // khoá nhận diện dữ liệu và bộ nhớ đệm
+    queryFn: () => layJson("/api/mon/" + monId + "/bai"),
+  });
+
+  if (isPending) return <p role="status">Đang tải...</p>;
+  if (error) return <p role="alert">Không tải được: {error.message}</p>;
+  return <ul>{data.map((b) => <li key={b.id}>{b.ten}</li>)}</ul>;
+}
+
+function NutDanhDau({ monId, baiId }) {
+  const client = useQueryClient();
+  const danhDau = useMutation({
+    mutationFn: () => fetch("/api/bai/" + baiId + "/hoan-thanh", { method: "POST" }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["bai", monId] }),   // tải lại danh sách
+  });
+  return <button onClick={() => danhDau.mutate()} disabled={danhDau.isPending}>Đánh dấu đã học</button>;
+}
+```
+
+Thư viện lo bộ nhớ đệm, gộp request trùng, thử lại, tải lại khi quay lại tab. Bạn chỉ khai báo **dữ liệu nào** và **làm mới khi nào**. (Tên hàm và tuỳ chọn có thể khác giữa các phiên bản; hãy đọc tài liệu bản bạn dùng.)
+
+Một mô hình khác là **realtime**: ứng dụng này lưu tiến độ trên Firestore và đăng ký lắng nghe thay đổi (`onSnapshot`), nên giao diện tự cập nhật khi dữ liệu đổi, ở cả nhiều thiết bị. Điểm chung: dữ liệu thuộc về nguồn ngoài, giao diện chỉ đăng ký quan sát.
+
+## Cập nhật lạc quan
+
+Khi người dùng bấm "thích", chờ máy chủ phản hồi rồi mới đổi màu nút làm giao diện có cảm giác chậm. **Cập nhật lạc quan** (optimistic update) đổi giao diện ngay, rồi hoàn tác nếu máy chủ báo lỗi:
+
+```jsx
+async function chuyenYeuThich(id) {
+  const truoc = dsYeuThich;                                // nhớ trạng thái cũ
+  setDsYeuThich((ds) => (ds.includes(id) ? ds.filter((x) => x !== id) : [...ds, id]));
+  try {
+    await guiLenMayChu(id);
+  } catch {
+    setDsYeuThich(truoc);                                  // hoàn tác
+    thongBaoLoi("Không lưu được, đã hoàn tác.");
+  }
+}
+```
+
+Chỉ dùng cho thao tác ít khi thất bại và dễ hoàn tác.
+
+## Khi nào cần thư viện store toàn cục
+
+Context cộng reducer đủ cho nhiều ứng dụng. Cân nhắc thư viện như Zustand, Redux Toolkit, Jotai khi:
+
+- State toàn cục **đổi thường xuyên** và nhiều component chỉ cần một phần nhỏ (Context khiến tất cả render lại, store cho đăng ký theo từng phần).
+- Cần công cụ gỡ lỗi như xem lịch sử hành động, quay ngược thời gian.
+- Nhiều lập trình viên cần một cấu trúc thống nhất.
+
+```jsx
+// Ví dụ với Zustand: store nhỏ gọn, component chỉ đăng ký phần cần
+import { create } from "zustand";
+
+const useGioHang = create((set) => ({
+  muc: [],
+  them: (m) => set((s) => ({ muc: [...s.muc, m] })),
+  xoa: (id) => set((s) => ({ muc: s.muc.filter((x) => x.id !== id) })),
+}));
+
+function SoLuongGio() {
+  const soLuong = useGioHang((s) => s.muc.length);   // chỉ render lại khi số lượng đổi
+  return <span>{soLuong}</span>;
+}
+```
+
+Đừng chọn thư viện trước khi bạn thấy nỗi đau cụ thể. Bắt đầu đơn giản, tách logic ra hàm thuần khiết để dễ chuyển đổi sau này.
+
+## Một quy trình quyết định
+
+Với mỗi mẩu dữ liệu, hỏi lần lượt:
+
+1. Có tính ra được từ dữ liệu khác không? → **Không lưu**, tính trong render.
+2. Có nên chia sẻ qua URL không? → **Query string**.
+3. Có phải dữ liệu từ máy chủ không? → **Thư viện dữ liệu máy chủ** hoặc tải của framework.
+4. Chỉ một component dùng? → **`useState` cục bộ**.
+5. Vài component gần nhau dùng? → **Nâng lên cha chung**.
+6. Rất nhiều nơi xa nhau, ít đổi? → **Context** (cộng reducer nếu logic phức tạp).
+7. Rất nhiều nơi, đổi thường xuyên? → **Store toàn cục**.
+
+## Lỗi thường gặp
+
+- **Mọi thứ vào store toàn cục** ngay từ đầu.
+- **Sao chép dữ liệu máy chủ vào state cục bộ** rồi lệch khi dữ liệu thật đổi.
+- **Lưu cùng một thông tin ở hai nơi**.
+- **Tự viết `useEffect` tải dữ liệu ở hàng chục component** thay vì tập trung.
+- **Dùng Context cho dữ liệu đổi từng mili giây**.
+- **Quên hoàn tác** khi cập nhật lạc quan thất bại.
+
+## Tóm tắt
+
+- Phân loại state trước: cục bộ, chia sẻ gần, toàn ứng dụng, dữ liệu máy chủ, URL.
+- Đặt state sát nơi dùng; mỗi thông tin chỉ có một nguồn sự thật, phần suy ra thì tính.
+- Dữ liệu máy chủ cần công cụ riêng (bộ nhớ đệm, thử lại, làm mới), không chỉ `useState`.
+- Context đủ cho nhiều trường hợp; thư viện store khi cần đăng ký theo phần và công cụ gỡ lỗi.
+- Cập nhật lạc quan cải thiện cảm giác nhanh nhưng phải có đường hoàn tác.

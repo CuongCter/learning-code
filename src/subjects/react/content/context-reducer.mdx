@@ -1,0 +1,201 @@
+Khi ứng dụng lớn dần, bạn gặp hai vấn đề: dữ liệu cần ở nơi rất xa component giữ nó (phải chuyền props qua nhiều tầng không dùng đến), và logic cập nhật state ngày càng rối. `Context` giải vấn đề đầu, `useReducer` giải vấn đề sau, và chúng thường đi cùng nhau.
+
+## Vấn đề chuyền props nhiều tầng
+
+```jsx
+function App() {
+  const [giaoDien, setGiaoDien] = useState("sang");
+  return <Trang giaoDien={giaoDien} />;
+}
+function Trang({ giaoDien }) {
+  return <Khung giaoDien={giaoDien} />;       // chỉ chuyền tiếp
+}
+function Khung({ giaoDien }) {
+  return <Nut giaoDien={giaoDien} />;         // chỉ chuyền tiếp
+}
+function Nut({ giaoDien }) {
+  return <button className={giaoDien}>Bấm</button>;
+}
+```
+
+`Trang` và `Khung` không dùng `giaoDien`, chỉ chuyền. Đây gọi là prop drilling. Với 2 đến 3 tầng thì không sao; nhiều hơn thì phiền.
+
+Trước khi dùng Context, thử cách đơn giản hơn: **truyền JSX qua `children`** để bỏ bớt tầng trung gian.
+
+```jsx
+function App() {
+  const [giaoDien] = useState("sang");
+  return (
+    <Trang>
+      <Nut giaoDien={giaoDien} />    {/* tạo ở nơi có dữ liệu, trung gian không cần biết */}
+    </Trang>
+  );
+}
+```
+
+## Context: dữ liệu cho cả một nhánh cây
+
+Ba bước:
+
+```jsx
+import { createContext, useContext, useState } from "react";
+
+// 1. Tạo context, giá trị mặc định dùng khi không có Provider
+const GiaoDienContext = createContext("sang");
+
+// 2. Bọc nhánh cây bằng Provider và đưa giá trị vào
+function App() {
+  const [giaoDien, setGiaoDien] = useState("sang");
+  return (
+    <GiaoDienContext value={{ giaoDien, setGiaoDien }}>
+      <Trang />
+    </GiaoDienContext>
+  );
+}
+
+// 3. Mọi component bên trong đọc được bằng useContext, không cần props
+function NutDoi() {
+  const { giaoDien, setGiaoDien } = useContext(GiaoDienContext);
+  return (
+    <button onClick={() => setGiaoDien(giaoDien === "sang" ? "toi" : "sang")}>
+      Đang {giaoDien === "sang" ? "sáng" : "tối"}
+    </button>
+  );
+}
+```
+
+Từ React 19 bạn dùng thẳng `<GiaoDienContext value={...}>`; bản trước phải viết `<GiaoDienContext.Provider value={...}>`. Cả hai đều xuất hiện trong mã thực tế.
+
+Một thói quen tốt: gói context kèm hook riêng và kiểm tra có Provider hay chưa:
+
+```jsx
+const XacThucContext = createContext(null);
+
+export function useXacThuc() {
+  const ctx = useContext(XacThucContext);
+  if (ctx === null) throw new Error("useXacThuc phải nằm trong <XacThucProvider>");
+  return ctx;
+}
+```
+
+### Khi nào dùng Context
+
+Phù hợp: dữ liệu **ít đổi và cần ở nhiều nơi**: giao diện sáng tối, ngôn ngữ, người dùng đang đăng nhập, cấu hình.
+
+Không phù hợp: dữ liệu **đổi liên tục** (toạ độ chuột, nội dung ô nhập) hay thứ chỉ hai component gần nhau dùng chung (nâng state lên cha là đủ).
+
+Hạn chế quan trọng: khi giá trị của Context đổi, **mọi component dùng `useContext` đó đều render lại**, kể cả khi chúng chỉ quan tâm một phần giá trị. Đừng gom mọi thứ vào một Context khổng lồ; chia theo mối quan tâm (một cho xác thực, một cho giao diện).
+
+## useReducer: gom logic cập nhật vào một chỗ
+
+`useState` ổn với state đơn giản. Khi nhiều cách khác nhau cùng cập nhật một cấu trúc phức tạp, các hàm `setX` rải rác khắp nơi, khó kiểm soát. `useReducer` đưa mọi cập nhật qua **một hàm duy nhất**:
+
+```jsx
+// reducer: hàm thuần khiết (trangThaiCu, hanhDong) => trangThaiMoi
+function reducerViec(ds, hanhDong) {
+  switch (hanhDong.loai) {
+    case "them":
+      return [...ds, { id: hanhDong.id, ten: hanhDong.ten, xong: false }];
+    case "chuyen":
+      return ds.map((v) => (v.id === hanhDong.id ? { ...v, xong: !v.xong } : v));
+    case "xoa":
+      return ds.filter((v) => v.id !== hanhDong.id);
+    case "xoaDaXong":
+      return ds.filter((v) => !v.xong);
+    default:
+      throw new Error("Hành động không hợp lệ: " + hanhDong.loai);
+  }
+}
+
+function DanhSachViec() {
+  const [ds, dispatch] = useReducer(reducerViec, []);
+
+  return (
+    <>
+      <button onClick={() => dispatch({ loai: "them", id: crypto.randomUUID(), ten: "Học React" })}>
+        Thêm
+      </button>
+      <ul>
+        {ds.map((v) => (
+          <li key={v.id}>
+            <label>
+              <input type="checkbox" checked={v.xong} onChange={() => dispatch({ loai: "chuyen", id: v.id })} />
+              {v.ten}
+            </label>
+            <button onClick={() => dispatch({ loai: "xoa", id: v.id })}>Xoá</button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+```
+
+Cách hoạt động: component gọi `dispatch(hanhDong)` để **mô tả điều đã xảy ra** ("người dùng chuyển việc này"), còn reducer quyết định state đổi thế nào. Lợi ích:
+
+- **Toàn bộ logic ở một nơi**, dễ đọc và dễ sửa.
+- **Reducer là hàm thuần khiết**, kiểm thử được mà không cần dựng giao diện. Bạn sẽ tự viết và kiểm thử reducer ở phần luyện code của môn này.
+- Hành động có tên rõ ràng giúp lần theo "vì sao state ra thế này".
+
+Chọn giữa hai hook: dùng `useState` khi state đơn giản và ít cách cập nhật; chuyển sang `useReducer` khi có nhiều hành động cùng tác động lên một state phức tạp, hoặc phép cập nhật phụ thuộc nhau.
+
+### Reducer cho trạng thái tải dữ liệu
+
+Một mẫu rất hữu ích là mô hình hoá trạng thái tải bằng **máy trạng thái** thay vì nhiều biến boolean rời rạc dễ mâu thuẫn (`dangTai` và `loi` cùng `true`):
+
+```jsx
+const ban_dau = { trangThai: "rong", du: null, loi: null };
+
+function reducerTai(s, h) {
+  switch (h.loai) {
+    case "bat-dau": return { trangThai: "dang-tai", du: null, loi: null };
+    case "thanh-cong": return { trangThai: "xong", du: h.du, loi: null };
+    case "that-bai": return { trangThai: "loi", du: null, loi: h.loi };
+    default: return s;
+  }
+}
+```
+
+Mỗi trạng thái chỉ có một cách hợp lệ để tồn tại, nên giao diện không bao giờ rơi vào tổ hợp vô lý.
+
+## Kết hợp Context và Reducer
+
+Mẫu quen thuộc để dùng chung state phức tạp cho cả ứng dụng, gọn gàng và không cần thư viện ngoài:
+
+```jsx
+const ViecContext = createContext(null);
+const DispatchContext = createContext(null);
+
+export function ViecProvider({ children }) {
+  const [ds, dispatch] = useReducer(reducerViec, []);
+  return (
+    <ViecContext value={ds}>
+      <DispatchContext value={dispatch}>{children}</DispatchContext>
+    </ViecContext>
+  );
+}
+
+export const useViec = () => useContext(ViecContext);
+export const useDispatchViec = () => useContext(DispatchContext);
+```
+
+Tách thành **hai Context**: `dispatch` không bao giờ đổi, nên component chỉ cần gửi hành động (nút Thêm) sẽ không phải render lại mỗi khi danh sách thay đổi.
+
+Bạn có thể thấy kiểu thiết kế này ngay trong ứng dụng đang học này: tiến độ học và thẻ ôn tập đều đi qua Provider ở khung ứng dụng để các trang đọc chung.
+
+## Lỗi thường gặp
+
+- **Dùng Context cho dữ liệu đổi liên tục** làm cả cây render lại.
+- **Một Context khổng lồ** chứa mọi thứ.
+- **Quên bọc Provider**: `useContext` trả về giá trị mặc định (thường `null`) và code lỗi ở xa nơi gây ra.
+- **Sửa state trực tiếp trong reducer** (`ds.push`) thay vì trả về giá trị mới.
+- **Reducer có tác dụng phụ** (gọi API, `Math.random`, `Date.now`): phải thuần khiết, nếu không StrictMode (gọi reducer hai lần) cho kết quả sai.
+- **Dùng `useReducer` cho state một biến** khi `useState` đã đủ.
+
+## Tóm tắt
+
+- Prop drilling: thử truyền JSX qua `children` trước khi dùng Context.
+- Context phù hợp dữ liệu ít đổi, cần ở nhiều nơi; mọi consumer render lại khi giá trị đổi.
+- `useReducer` đưa mọi cập nhật qua một reducer thuần khiết; component chỉ `dispatch` hành động có tên.
+- Mô hình hoá trạng thái tải bằng một trường `trangThai` thay vì nhiều boolean.
+- Context cộng reducer cho state toàn ứng dụng; tách `dispatch` ra Context riêng.

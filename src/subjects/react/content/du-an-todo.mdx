@@ -1,0 +1,413 @@
+Bài cuối ghép mọi thứ đã học thành một ứng dụng thật: **danh sách việc cần làm** có thêm, đánh dấu, sửa, xoá, lọc, lưu lại sau khi tải lại trang, và có test. Đây là cách các phần ăn khớp với nhau; hãy gõ lại từng bước thay vì chép dán, và dừng ở mỗi bước để chạy thử.
+
+## Bước 0: yêu cầu và thiết kế
+
+Viết rõ ứng dụng làm gì **trước khi** viết code:
+
+- Thêm việc bằng ô nhập (không cho thêm việc rỗng).
+- Đánh dấu hoàn thành, sửa tên, xoá một việc.
+- Lọc: tất cả, chưa xong, đã xong. Hiện số việc chưa xong.
+- Nhớ dữ liệu sau khi tải lại trang.
+- Dùng được hoàn toàn bằng bàn phím và trình đọc màn hình.
+
+Phân loại state theo bài trước:
+
+| Dữ liệu | Loại | Nơi |
+| --- | --- | --- |
+| Danh sách việc | State toàn ứng dụng, logic cập nhật phức tạp | `useReducer`, lưu vào `localStorage` |
+| Bộ lọc đang chọn | State giao diện, dùng cho hai component | Nâng lên `App` |
+| Việc đang sửa | State giao diện cục bộ | `useState` trong từng dòng |
+| Số việc chưa xong, danh sách đã lọc | Suy ra được | Tính trong render, không lưu |
+
+Cấu trúc file:
+
+```text
+src/
+  viec.js          reducer và hàm thuần khiết (có test)
+  useLocalStorage.js
+  App.jsx
+  FormThem.jsx
+  DanhSach.jsx
+  DongViec.jsx
+  BoLoc.jsx
+  viec.test.js
+  App.test.jsx
+```
+
+## Bước 1: logic thuần khiết trước
+
+Bắt đầu từ phần không dính tới giao diện, vì đó là phần dễ kiểm thử nhất:
+
+```js
+// viec.js
+export function reducerViec(ds, h) {
+  switch (h.loai) {
+    case "them": {
+      const ten = h.ten.trim();
+      if (!ten) return ds;                              // không thêm việc rỗng
+      return [...ds, { id: h.id, ten, xong: false }];
+    }
+    case "chuyen":
+      return ds.map((v) => (v.id === h.id ? { ...v, xong: !v.xong } : v));
+    case "doiTen": {
+      const ten = h.ten.trim();
+      if (!ten) return ds;
+      return ds.map((v) => (v.id === h.id ? { ...v, ten } : v));
+    }
+    case "xoa":
+      return ds.filter((v) => v.id !== h.id);
+    case "xoaDaXong":
+      return ds.filter((v) => !v.xong);
+    default:
+      throw new Error("Hành động không hợp lệ: " + h.loai);
+  }
+}
+
+export function locViec(ds, boLoc) {
+  if (boLoc === "chua-xong") return ds.filter((v) => !v.xong);
+  if (boLoc === "da-xong") return ds.filter((v) => v.xong);
+  return ds;
+}
+
+export const demChuaXong = (ds) => ds.filter((v) => !v.xong).length;
+```
+
+Test cho nó:
+
+```js
+// viec.test.js
+import { reducerViec, locViec, demChuaXong } from "./viec";
+
+const mau = [
+  { id: "a", ten: "Học HTML", xong: true },
+  { id: "b", ten: "Học React", xong: false },
+];
+
+describe("reducerViec", () => {
+  it("thêm việc mới chưa xong và bỏ khoảng trắng thừa", () => {
+    const kq = reducerViec([], { loai: "them", id: "x", ten: "  Đọc sách  " });
+    expect(kq).toEqual([{ id: "x", ten: "Đọc sách", xong: false }]);
+  });
+
+  it("bỏ qua việc rỗng", () => {
+    expect(reducerViec(mau, { loai: "them", id: "x", ten: "   " })).toBe(mau);
+  });
+
+  it("chuyển trạng thái mà không sửa mảng cũ", () => {
+    const dongBang = Object.freeze(mau.map((v) => Object.freeze({ ...v })));
+    const kq = reducerViec(dongBang, { loai: "chuyen", id: "b" });
+    expect(kq[1].xong).toBe(true);
+    expect(dongBang[1].xong).toBe(false);
+  });
+
+  it("xoá những việc đã xong", () => {
+    const kq = reducerViec(mau, { loai: "xoaDaXong" });
+    expect(kq.map((v) => v.id)).toEqual(["b"]);
+  });
+});
+
+describe("locViec và demChuaXong", () => {
+  it("lọc theo trạng thái", () => {
+    expect(locViec(mau, "da-xong")).toHaveLength(1);
+    expect(locViec(mau, "chua-xong")[0].id).toBe("b");
+    expect(locViec(mau, "tat-ca")).toBe(mau);
+  });
+  it("đếm việc chưa xong", () => {
+    expect(demChuaXong(mau)).toBe(1);
+  });
+});
+```
+
+## Bước 2: hook lưu trữ
+
+Dùng hook `useLocalStorage` từ bài Hook tự viết. Với reducer ta cần phiên bản "trạng thái khởi tạo từ bộ nhớ" và ghi lại mỗi khi đổi:
+
+```jsx
+// useLocalStorage.js
+import { useEffect, useReducer } from "react";
+
+export function useReducerLuu(khoa, reducer, giaTriDau) {
+  const [state, dispatch] = useReducer(reducer, giaTriDau, (dau) => {
+    try {
+      const luu = localStorage.getItem(khoa);
+      return luu ? JSON.parse(luu) : dau;
+    } catch {
+      return dau;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(khoa, JSON.stringify(state));
+    } catch {
+      // bộ nhớ đầy hoặc bị chặn: ứng dụng vẫn chạy, chỉ không lưu được
+    }
+  }, [khoa, state]);
+
+  return [state, dispatch];
+}
+```
+
+Tham số thứ ba của `useReducer` là **hàm khởi tạo** (chạy một lần), cùng ý với khởi tạo lười của `useState`.
+
+## Bước 3: các component
+
+Mỗi component một việc, dữ liệu đi xuống qua props, sự kiện đi lên qua hàm.
+
+```jsx
+// FormThem.jsx
+import { useState } from "react";
+
+export function FormThem({ khiThem }) {
+  const [ten, setTen] = useState("");
+
+  function xuLyGui(e) {
+    e.preventDefault();
+    if (!ten.trim()) return;
+    khiThem(ten);
+    setTen("");
+  }
+
+  return (
+    <form onSubmit={xuLyGui}>
+      <label htmlFor="viec-moi">Việc cần làm</label>
+      <input id="viec-moi" value={ten} onChange={(e) => setTen(e.target.value)} />
+      <button type="submit">Thêm việc</button>
+    </form>
+  );
+}
+```
+
+```jsx
+// DongViec.jsx
+import { useState } from "react";
+
+export function DongViec({ viec, khiChuyen, khiDoiTen, khiXoa }) {
+  const [dangSua, setDangSua] = useState(false);
+  const [ten, setTen] = useState(viec.ten);
+
+  function luu(e) {
+    e.preventDefault();
+    if (!ten.trim()) return;
+    khiDoiTen(viec.id, ten);
+    setDangSua(false);
+  }
+
+  if (dangSua) {
+    return (
+      <li>
+        <form onSubmit={luu}>
+          <label htmlFor={"sua-" + viec.id} className="sr-only">Sửa việc</label>
+          <input id={"sua-" + viec.id} value={ten} onChange={(e) => setTen(e.target.value)} autoFocus />
+          <button type="submit">Lưu</button>
+          <button type="button" onClick={() => { setTen(viec.ten); setDangSua(false); }}>Huỷ</button>
+        </form>
+      </li>
+    );
+  }
+
+  return (
+    <li>
+      <label>
+        <input type="checkbox" checked={viec.xong} onChange={() => khiChuyen(viec.id)} />
+        <span className={viec.xong ? "da-xong" : ""}>{viec.ten}</span>
+      </label>
+      <button type="button" onClick={() => setDangSua(true)} aria-label={"Sửa: " + viec.ten}>Sửa</button>
+      <button type="button" onClick={() => khiXoa(viec.id)} aria-label={"Xoá: " + viec.ten}>Xoá</button>
+    </li>
+  );
+}
+```
+
+Chú ý `aria-label` có tên việc: nhiều nút "Sửa" và "Xoá" giống nhau vô nghĩa với người dùng trình đọc màn hình, nên mỗi nút nói rõ nó tác động tới việc nào.
+
+```jsx
+// BoLoc.jsx
+const LUA_CHON = [
+  { gia: "tat-ca", nhan: "Tất cả" },
+  { gia: "chua-xong", nhan: "Chưa xong" },
+  { gia: "da-xong", nhan: "Đã xong" },
+];
+
+export function BoLoc({ giaTri, khiDoi }) {
+  return (
+    <fieldset>
+      <legend>Hiển thị</legend>
+      {LUA_CHON.map((l) => (
+        <label key={l.gia}>
+          <input type="radio" name="bo-loc" checked={giaTri === l.gia} onChange={() => khiDoi(l.gia)} />
+          {l.nhan}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+```
+
+```jsx
+// DanhSach.jsx
+import { DongViec } from "./DongViec";
+
+export function DanhSach({ ds, ...hanhDong }) {
+  if (ds.length === 0) {
+    return <p>Không có việc nào ở mục này. Hãy thêm việc mới ở trên.</p>;
+  }
+  return (
+    <ul>
+      {ds.map((v) => (
+        <DongViec key={v.id} viec={v} {...hanhDong} />
+      ))}
+    </ul>
+  );
+}
+```
+
+## Bước 4: ghép trong App
+
+```jsx
+// App.jsx
+import { useState } from "react";
+import { reducerViec, locViec, demChuaXong } from "./viec";
+import { useReducerLuu } from "./useLocalStorage";
+import { FormThem } from "./FormThem";
+import { BoLoc } from "./BoLoc";
+import { DanhSach } from "./DanhSach";
+
+export default function App() {
+  const [ds, dispatch] = useReducerLuu("viec-can-lam", reducerViec, []);
+  const [boLoc, setBoLoc] = useState("tat-ca");
+
+  const hienThi = locViec(ds, boLoc);        // suy ra: không lưu vào state
+  const chuaXong = demChuaXong(ds);
+
+  return (
+    <main>
+      <h1>Việc cần làm</h1>
+      <FormThem khiThem={(ten) => dispatch({ loai: "them", id: crypto.randomUUID(), ten })} />
+      <BoLoc giaTri={boLoc} khiDoi={setBoLoc} />
+
+      <p role="status">Còn {chuaXong} việc chưa xong.</p>
+
+      <DanhSach
+        ds={hienThi}
+        khiChuyen={(id) => dispatch({ loai: "chuyen", id })}
+        khiDoiTen={(id, ten) => dispatch({ loai: "doiTen", id, ten })}
+        khiXoa={(id) => dispatch({ loai: "xoa", id })}
+      />
+
+      {ds.some((v) => v.xong) && (
+        <button type="button" onClick={() => dispatch({ loai: "xoaDaXong" })}>
+          Xoá các việc đã xong
+        </button>
+      )}
+    </main>
+  );
+}
+```
+
+Hãy đối chiếu với các nguyên tắc: state ở nơi thấp nhất cần nó (`dangSua` nằm trong `DongViec`, `boLoc` ở `App` vì hai nơi dùng); danh sách đã lọc và số đếm **tính ra**; logic cập nhật tập trung trong một reducer thuần khiết.
+
+Kết quả hiển thị với dữ liệu mẫu:
+
+<Demo
+  height={260}
+  caption="Giao diện mong đợi (tĩnh): hai việc, một đã xong"
+  html={`<style>
+ul{list-style:none;padding:0}li{padding:4px 0}.xong{text-decoration:line-through;color:#64748b}button{font:inherit;margin-left:6px}fieldset{border:1px solid #cbd5e1;border-radius:6px}
+</style>
+<h2 style="margin:0 0 6px">Việc cần làm</h2>
+<label>Việc cần làm <input></label> <button>Thêm việc</button>
+<fieldset><legend>Hiển thị</legend><label><input type="radio" name="l" checked> Tất cả</label> <label><input type="radio" name="l"> Chưa xong</label> <label><input type="radio" name="l"> Đã xong</label></fieldset>
+<p>Còn 1 việc chưa xong.</p>
+<ul><li><label><input type="checkbox" checked> <span class="xong">Học HTML</span></label><button>Sửa</button><button>Xoá</button></li>
+<li><label><input type="checkbox"> <span>Học React</span></label><button>Sửa</button><button>Xoá</button></li></ul>
+<button style="margin:0">Xoá các việc đã xong</button>`}
+/>
+
+## Bước 5: test cho ứng dụng
+
+Test hành vi người dùng đi trọn luồng:
+
+```jsx
+// App.test.jsx
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import App from "./App";
+
+beforeEach(() => localStorage.clear());
+
+async function themViec(user, ten) {
+  await user.type(screen.getByLabelText("Việc cần làm"), ten);
+  await user.click(screen.getByRole("button", { name: "Thêm việc" }));
+}
+
+it("thêm, hoàn thành và đếm việc chưa xong", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+
+  await themViec(user, "Học React");
+  await themViec(user, "Viết test");
+  expect(screen.getByRole("status")).toHaveTextContent("Còn 2 việc chưa xong");
+
+  await user.click(screen.getByRole("checkbox", { name: "Học React" }));
+  expect(screen.getByRole("status")).toHaveTextContent("Còn 1 việc chưa xong");
+});
+
+it("lọc theo trạng thái", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await themViec(user, "A");
+  await themViec(user, "B");
+  await user.click(screen.getByRole("checkbox", { name: "A" }));
+
+  await user.click(screen.getByRole("radio", { name: "Chưa xong" }));
+  const ds = screen.getByRole("list");
+  expect(within(ds).getAllByRole("listitem")).toHaveLength(1);
+  expect(within(ds).getByText("B")).toBeInTheDocument();
+});
+
+it("nhớ dữ liệu sau khi dựng lại ứng dụng", async () => {
+  const user = userEvent.setup();
+  const { unmount } = render(<App />);
+  await themViec(user, "Việc được nhớ");
+  unmount();
+
+  render(<App />);                              // giống tải lại trang
+  expect(screen.getByText("Việc được nhớ")).toBeInTheDocument();
+});
+
+it("không thêm việc rỗng", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(screen.getByRole("button", { name: "Thêm việc" }));
+  expect(screen.getByText(/Không có việc nào/)).toBeInTheDocument();
+});
+```
+
+## Kiểm tra cuối cùng trước khi coi là xong
+
+1. **Bàn phím**: thêm, đánh dấu, sửa, xoá chỉ bằng Tab, Enter, Space. Focus nhìn thấy rõ ở mọi bước.
+2. **Trình đọc màn hình**: nút "Xoá: Học React" đọc được rõ; số việc còn lại được thông báo khi đổi (`role="status"`).
+3. **Trường hợp biên**: danh sách rỗng, tên rất dài, thêm 1.000 việc có còn mượt không.
+4. **`localStorage` bị chặn** (chế độ riêng tư): ứng dụng vẫn chạy.
+5. **Lighthouse** và console không có cảnh báo `key` hay `act`.
+6. `npm run build` thành công và `npm test` xanh.
+
+## Mở rộng để luyện tập
+
+Mỗi hướng dưới đây dùng thêm một kỹ năng của môn này; hãy chọn vài hướng và tự làm:
+
+- **Kéo thả hoặc nút lên xuống** để sắp xếp lại việc (reducer thêm hành động `di-chuyen`).
+- **Hạn chót và nhắc nhở**: ô ngày, sắp xếp theo hạn, tô nổi việc quá hạn (`Date` và hàm thuần khiết).
+- **Đồng bộ lên máy chủ**: thay `localStorage` bằng API, dùng thư viện dữ liệu máy chủ và cập nhật lạc quan.
+- **Nhiều danh sách** với định tuyến `/danh-sach/:id` và bộ lọc trong query string.
+- **Hoàn tác** (undo) bằng cách lưu lịch sử state trong reducer.
+- **Chế độ tối** bằng Context cùng biến CSS đã học ở môn HTML và CSS.
+
+## Tóm tắt
+
+- Bắt đầu từ yêu cầu và phân loại state trước khi viết code.
+- Tách **logic thuần khiết** (reducer, hàm lọc) khỏi giao diện để kiểm thử dễ dàng.
+- State ở nơi thấp nhất cần nó; thứ suy ra được thì tính trong render.
+- Lưu trữ qua hook gọn gàng, luôn có phương án khi lưu trữ bị chặn.
+- Test theo hành vi người dùng, và kiểm tra bàn phím, trình đọc màn hình, trường hợp biên trước khi kết thúc.

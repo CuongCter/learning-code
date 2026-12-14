@@ -1,0 +1,274 @@
+Sửa một component mà không biết có làm hỏng chỗ khác hay không là cảm giác của mọi người viết code không có test. Bài này dạy cách kiểm thử ứng dụng React theo hướng **kiểm thử như người dùng**, với Vitest và React Testing Library, đồng thời dạy bạn cách chọn cái gì đáng kiểm thử.
+
+## Kiểm thử cái gì, bằng loại nào
+
+Theo hình kim tự tháp kiểm thử (đã nhắc ở môn Kiểm thử phần mềm):
+
+| Loại | Phạm vi | Chạy | Dùng cho |
+| --- | --- | --- | --- |
+| **Unit** | Một hàm hoặc reducer | Rất nhanh | Logic thuần khiết: tính toán, reducer, định dạng |
+| **Component** | Một component hoặc nhóm nhỏ, trong môi trường giả lập trình duyệt | Nhanh | Hành vi người dùng thấy: bấm, gõ, hiện lỗi |
+| **End-to-end** | Cả ứng dụng trong trình duyệt thật (Playwright, Cypress) | Chậm | Vài luồng quan trọng nhất: đăng nhập, thanh toán |
+
+Nên có **nhiều** test unit và component, **ít** end-to-end. Phần logic thuần khiết bạn tách khỏi component ở các bài trước (reducer, hàm tính) chính là phần dễ kiểm thử nhất, và cũng là lý do nên tách.
+
+## Cài đặt
+
+```bash
+npm install -D vitest jsdom @testing-library/react @testing-library/user-event @testing-library/jest-dom
+```
+
+```js
+// vite.config.js
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+export default defineConfig({
+  plugins: [react()],
+  test: {
+    environment: "jsdom",            // giả lập DOM trong Node
+    setupFiles: "./src/setupTests.js",
+    globals: true,                   // dùng test, expect không cần import
+  },
+});
+```
+
+```js
+// src/setupTests.js
+import "@testing-library/jest-dom/vitest";   // thêm các matcher như toBeInTheDocument
+```
+
+```json
+{
+  "scripts": {
+    "test": "vitest"
+  }
+}
+```
+
+## Test unit cho reducer
+
+Reducer là hàm thuần khiết: đưa vào state và hành động, kiểm tra state mới.
+
+```js
+// viec.js
+export function reducerViec(ds, h) {
+  switch (h.loai) {
+    case "them":
+      return [...ds, { id: h.id, ten: h.ten, xong: false }];
+    case "chuyen":
+      return ds.map((v) => (v.id === h.id ? { ...v, xong: !v.xong } : v));
+    default:
+      return ds;
+  }
+}
+```
+
+```js
+// viec.test.js
+import { reducerViec } from "./viec";
+
+describe("reducerViec", () => {
+  it("thêm một việc chưa xong vào cuối danh sách", () => {
+    const truoc = [{ id: 1, ten: "A", xong: false }];
+    const sau = reducerViec(truoc, { loai: "them", id: 2, ten: "B" });
+
+    expect(sau).toEqual([
+      { id: 1, ten: "A", xong: false },
+      { id: 2, ten: "B", xong: false },
+    ]);
+  });
+
+  it("không sửa state cũ", () => {
+    const truoc = Object.freeze([Object.freeze({ id: 1, ten: "A", xong: false })]);
+    const sau = reducerViec(truoc, { loai: "chuyen", id: 1 });
+
+    expect(sau).not.toBe(truoc);
+    expect(truoc[0].xong).toBe(false);
+    expect(sau[0].xong).toBe(true);
+  });
+});
+```
+
+`Object.freeze` làm hàm báo lỗi nếu nó cố sửa dữ liệu gốc: một mẹo rẻ để bắt lỗi "sửa state trực tiếp".
+
+## Test component bằng Testing Library
+
+Triết lý của React Testing Library: **test càng giống cách người dùng dùng, càng đáng tin**. Vì vậy bạn tìm phần tử theo thứ người dùng thấy (vai trò, nhãn, chữ), không theo class hay cấu trúc bên trong.
+
+Component cần test:
+
+```jsx
+// BoDem.jsx
+import { useState } from "react";
+
+export function BoDem({ batDau = 0, khiDoi }) {
+  const [dem, setDem] = useState(batDau);
+
+  function tang() {
+    const moi = dem + 1;
+    setDem(moi);
+    khiDoi?.(moi);
+  }
+
+  return (
+    <div>
+      <p>Đã bấm {dem} lần</p>
+      <button onClick={tang}>Tăng</button>
+    </div>
+  );
+}
+```
+
+Test:
+
+```jsx
+// BoDem.test.jsx
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { BoDem } from "./BoDem";
+
+describe("BoDem", () => {
+  it("hiện số lần bấm ban đầu", () => {
+    render(<BoDem batDau={3} />);
+    expect(screen.getByText("Đã bấm 3 lần")).toBeInTheDocument();
+  });
+
+  it("tăng khi bấm nút và báo cho cha", async () => {
+    const user = userEvent.setup();
+    const khiDoi = vi.fn();
+    render(<BoDem khiDoi={khiDoi} />);
+
+    await user.click(screen.getByRole("button", { name: "Tăng" }));
+    await user.click(screen.getByRole("button", { name: "Tăng" }));
+
+    expect(screen.getByText("Đã bấm 2 lần")).toBeInTheDocument();
+    expect(khiDoi).toHaveBeenLastCalledWith(2);
+  });
+});
+```
+
+Các thành phần chính:
+
+- `render(...)` dựng component vào DOM giả.
+- `screen` truy vấn phần tử đang hiển thị.
+- `userEvent` mô phỏng thao tác thật: bấm, gõ, Tab. Dùng nó thay cho `fireEvent` vì nó phát ra đủ chuỗi sự kiện như trình duyệt thật.
+- `vi.fn()` là hàm giả để kiểm tra có được gọi, với đối số nào.
+
+## Thứ tự ưu tiên khi tìm phần tử
+
+Dùng truy vấn theo thứ tự này:
+
+1. **`getByRole`**: giống cách trình đọc màn hình thấy trang (`button`, `textbox`, `heading`, `checkbox`...). Kèm `name` để chọn đúng.
+2. **`getByLabelText`**: cho ô nhập có nhãn.
+3. **`getByText`**, `getByPlaceholderText`.
+4. **`getByTestId`**: cuối cùng, khi không còn cách nào khác.
+
+Một lợi ích phụ: nếu `getByRole("button", { name: "Tăng" })` tìm không ra, có thể chính giao diện của bạn thiếu ngữ nghĩa hoặc nhãn. Test kiểm tra luôn khả năng tiếp cận cơ bản.
+
+Các biến thể truy vấn:
+
+| Tiền tố | Khi không tìm thấy | Dùng khi |
+| --- | --- | --- |
+| `getBy` | Báo lỗi | Phần tử chắc chắn có |
+| `queryBy` | Trả `null` | Khẳng định phần tử **không** có |
+| `findBy` | Chờ rồi báo lỗi | Phần tử xuất hiện **sau** thao tác bất đồng bộ |
+
+```jsx
+expect(screen.queryByRole("alert")).not.toBeInTheDocument();     // chưa có lỗi
+expect(await screen.findByRole("alert")).toHaveTextContent("Email chưa đúng");
+```
+
+## Test form
+
+```jsx
+// FormEmail: kiểm tra, hiện lỗi, rồi báo thành công
+it("báo lỗi khi email sai và hiện thành công khi đúng", async () => {
+  const user = userEvent.setup();
+  render(<FormEmail />);
+
+  await user.type(screen.getByLabelText("Email"), "abc");
+  await user.click(screen.getByRole("button", { name: "Đăng ký" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("Email chưa đúng");
+
+  await user.clear(screen.getByLabelText("Email"));
+  await user.type(screen.getByLabelText("Email"), "lan@example.com");
+  await user.click(screen.getByRole("button", { name: "Đăng ký" }));
+  expect(screen.getByRole("status")).toHaveTextContent("Đã đăng ký lan@example.com");
+});
+```
+
+Chú ý bài test đọc như một kịch bản người dùng, không nhắc tới state hay hàm nội bộ. Nhờ vậy bạn đổi cách cài đặt (từ `useState` sang `useReducer`, hay sang thư viện form) mà test vẫn đúng.
+
+## Test thứ bất đồng bộ
+
+Với component gọi API, đừng gọi mạng thật trong test. **Giả lập** `fetch` (hoặc dùng thư viện giả lập mạng như MSW):
+
+```jsx
+it("hiện danh sách khi tải xong và báo lỗi khi thất bại", async () => {
+  // trường hợp thành công
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => [{ id: 1, ten: "JavaScript" }],
+  }));
+  const { unmount } = render(<DanhSachMon />);
+  expect(screen.getByRole("status")).toHaveTextContent("Đang tải");
+  expect(await screen.findByText("JavaScript")).toBeInTheDocument();
+  unmount();
+
+  // trường hợp lỗi 500
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 500 }));
+  render(<DanhSachMon />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("500");
+});
+```
+
+Test cả **đường lỗi** quan trọng không kém đường thành công; đây là nơi các lỗi thật thường ẩn náu.
+
+## Test hook
+
+```jsx
+import { renderHook, act } from "@testing-library/react";
+
+it("useBoDem tăng giảm", () => {
+  const { result } = renderHook(() => useBoDem(5));
+
+  act(() => result.current.tang());
+  expect(result.current.dem).toBe(6);
+
+  act(() => result.current.giam());
+  act(() => result.current.giam());
+  expect(result.current.dem).toBe(4);
+});
+```
+
+`act` đảm bảo React đã xử lý xong cập nhật state trước khi bạn kiểm tra.
+
+## Nguyên tắc viết test tốt
+
+- **Test hành vi, không test cài đặt.** Đừng kiểm tra state nội bộ hay tên hàm.
+- **Một test một ý**, tên mô tả điều mong đợi: "báo lỗi khi email sai".
+- **Độc lập**: mỗi test tự dựng dữ liệu, không phụ thuộc thứ tự chạy.
+- **Đừng gọi mạng thật** hay phụ thuộc đồng hồ thật; giả lập chúng.
+- **Test đỏ trước**: khi sửa lỗi, viết test tái hiện lỗi, thấy nó đỏ, rồi sửa cho xanh.
+- **Đừng theo đuổi 100% độ phủ**: tập trung vào logic quan trọng và đường lỗi.
+- **Snapshot test** chỉ nên dùng ít, vì chúng "đóng băng" cả giao diện và hay bị cập nhật mù quáng.
+
+Chạy test tự động trong CI mỗi lần có thay đổi (xem môn CI/CD), để lỗi bị bắt trước khi vào nhánh chính.
+
+## Lỗi thường gặp
+
+- **Tìm phần tử theo class hay cấu trúc DOM**: vỡ khi đổi giao diện.
+- **Dùng `getBy` cho phần tử xuất hiện sau**: dùng `findBy`.
+- **Quên `await`** trước `user.click`, `user.type`.
+- **Test gọi API thật**: chậm và không ổn định.
+- **Kiểm tra chi tiết cài đặt** (state, số lần render).
+- **Test không có khẳng định nào** (`expect`): luôn xanh nhưng vô nghĩa.
+
+## Tóm tắt
+
+- Nhiều unit test cho logic thuần khiết, vừa đủ component test, ít end-to-end.
+- Testing Library: tìm phần tử theo vai trò, nhãn, chữ như người dùng; dùng `userEvent` thay cho `fireEvent`.
+- `getBy` (phải có), `queryBy` (kiểm tra không có), `findBy` (chờ xuất hiện).
+- Giả lập mạng, test đường lỗi, và dùng `renderHook` với `act` cho hook.
+- Test hành vi, không test cài đặt; viết test tái hiện lỗi trước khi sửa.

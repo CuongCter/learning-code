@@ -1,0 +1,211 @@
+Người dùng tương tác với trang qua sự kiện: bấm, gõ, gửi form. Trong React, bạn đăng ký xử lý sự kiện ngay trên JSX, và form được điều khiển bằng state. Bài này nối kiến thức DOM với mô hình state của React.
+
+## Xử lý sự kiện
+
+```jsx
+function NutChao() {
+  function xuLyBam(e) {
+    console.log("Đã bấm tại", e.clientX, e.clientY);
+  }
+
+  return <button onClick={xuLyBam}>Chào</button>;
+}
+```
+
+- Tên sự kiện viết `camelCase`: `onClick`, `onChange`, `onSubmit`, `onKeyDown`.
+- Truyền **chính hàm** (`xuLyBam`), không gọi nó (`xuLyBam()`). Viết `onClick={xuLyBam()}` sẽ chạy hàm ngay lúc render, không phải khi bấm.
+- Cần truyền thêm tham số thì bọc bằng hàm mũi tên:
+
+```jsx
+{dsBai.map((bai) => (
+  <button key={bai.id} onClick={() => chonBai(bai.id)}>
+    {bai.ten}
+  </button>
+))}
+```
+
+Event của React tương tự event của DOM (`e.target`, `e.preventDefault()`, `e.key`), và **nổi bọt** lên các phần tử cha như bình thường. Khác với DOM thuần, bạn không cần gỡ listener hay lo `this`: React quản lý hộ.
+
+## Cập nhật state từ sự kiện
+
+Sự kiện là nơi hợp lý nhất để đổi state:
+
+```jsx
+function BatTat() {
+  const [bat, setBat] = useState(false);
+
+  return (
+    <button aria-pressed={bat} onClick={() => setBat(!bat)}>
+      {bat ? "Đang bật" : "Đang tắt"}
+    </button>
+  );
+}
+```
+
+Dùng `button` có thuộc tính `aria-pressed` để trình đọc màn hình biết đây là nút bật tắt, đúng với những gì đã học ở bài khả năng tiếp cận.
+
+## Ô nhập có điều khiển (controlled input)
+
+Để React là **nguồn sự thật** duy nhất của giá trị ô nhập, ta gắn giá trị vào state và cập nhật state mỗi lần gõ:
+
+```jsx
+function OTen() {
+  const [ten, setTen] = useState("");
+
+  return (
+    <label>
+      Họ tên
+      <input value={ten} onChange={(e) => setTen(e.target.value)} />
+      <span>Xin chào {ten || "bạn"}!</span>
+    </label>
+  );
+}
+```
+
+Vòng lặp: người dùng gõ → `onChange` chạy → `setTen` → React render lại với `value` mới → ô hiện giá trị mới. Vì giá trị nằm trong state, bạn có thể xác thực, định dạng, hay xoá nó bất cứ lúc nào.
+
+Quy tắc: nếu đặt `value` mà **không** có `onChange`, ô nhập bị khoá cứng (chỉ đọc) và React cảnh báo. Muốn ô nhập không điều khiển (React không theo dõi), dùng `defaultValue`.
+
+Các loại ô khác:
+
+```jsx
+<input type="checkbox" checked={dongY} onChange={(e) => setDongY(e.target.checked)} />
+
+<select value={cap} onChange={(e) => setCap(e.target.value)}>
+  <option value="moi">Mới bắt đầu</option>
+  <option value="kha">Đã biết cơ bản</option>
+</select>
+
+<textarea value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} />
+```
+
+## Form nhiều trường
+
+Thay vì mỗi trường một state, dùng một đối tượng và dùng `name` để biết trường nào đổi:
+
+```jsx
+function FormDangKy() {
+  const [du, setDu] = useState({ ten: "", email: "", cap: "moi" });
+
+  function doi(e) {
+    const { name, value } = e.target;
+    setDu((cu) => ({ ...cu, [name]: value }));   // computed key + spread
+  }
+
+  return (
+    <form>
+      <input name="ten" value={du.ten} onChange={doi} />
+      <input name="email" type="email" value={du.email} onChange={doi} />
+      <select name="cap" value={du.cap} onChange={doi}>
+        <option value="moi">Mới bắt đầu</option>
+        <option value="kha">Đã biết cơ bản</option>
+      </select>
+    </form>
+  );
+}
+```
+
+Dòng `setDu((cu) => ({ ...cu, [name]: value }))` kết hợp ba kỹ thuật bạn đã biết: hàm cập nhật, spread và computed key.
+
+## Gửi form và kiểm tra dữ liệu
+
+```jsx
+function FormEmail() {
+  const [email, setEmail] = useState("");
+  const [loi, setLoi] = useState("");
+  const [daGui, setDaGui] = useState(false);
+
+  function kiemTra(giaTri) {
+    if (!giaTri.trim()) return "Hãy nhập email.";
+    if (!/^\S+@\S+\.\S+$/.test(giaTri)) return "Email chưa đúng dạng ten@mien.com.";
+    return "";
+  }
+
+  function xuLyGui(e) {
+    e.preventDefault();                  // chặn tải lại trang
+    const thongBao = kiemTra(email);
+    setLoi(thongBao);
+    if (!thongBao) setDaGui(true);
+  }
+
+  return (
+    <form onSubmit={xuLyGui} noValidate>
+      <label htmlFor="email">Email</label>
+      <input
+        id="email"
+        type="email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        aria-invalid={loi ? "true" : "false"}
+        aria-describedby={loi ? "loi-email" : undefined}
+      />
+      {loi && <p id="loi-email" role="alert">{loi}</p>}
+      <button type="submit">Đăng ký</button>
+      {daGui && <p role="status">Đã đăng ký {email}.</p>}
+    </form>
+  );
+}
+```
+
+Những điểm đáng chú ý, nhiều trong số đó nhắc lại từ các bài trước:
+
+- Gắn `onSubmit` vào **form**, không phải vào nút: nhấn Enter trong ô nhập cũng gửi được.
+- `e.preventDefault()` chặn việc tải lại trang.
+- Thông báo lỗi nói rõ **sai gì** và **sửa thế nào**, hiện cạnh ô lỗi, và được liên kết bằng `aria-describedby` để trình đọc màn hình đọc lên. `role="alert"` báo ngay khi nó xuất hiện.
+- Kiểm tra ở trình duyệt chỉ để tiện cho người dùng. Máy chủ vẫn phải kiểm tra lại.
+
+## Form Actions của React 19
+
+React 19 bổ sung cách gửi form kiểu mới, gói trạng thái "đang gửi" và kết quả vào một hook:
+
+```jsx
+import { useActionState } from "react";
+
+async function dangKy(truoc, formData) {
+  const email = formData.get("email");
+  const phanHoi = await fetch("/api/dang-ky", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  return phanHoi.ok ? { ok: true } : { loi: "Không đăng ký được, hãy thử lại." };
+}
+
+function FormMoi() {
+  const [ketQua, hanhDong, dangGui] = useActionState(dangKy, null);
+
+  return (
+    <form action={hanhDong}>
+      <input name="email" type="email" required />
+      <button disabled={dangGui}>{dangGui ? "Đang gửi..." : "Đăng ký"}</button>
+      {ketQua?.loi && <p role="alert">{ketQua.loi}</p>}
+      {ketQua?.ok && <p role="status">Đã đăng ký.</p>}
+    </form>
+  );
+}
+```
+
+Với cách này React tự gọi `preventDefault`, theo dõi `dangGui`, và (trong form dùng `action`) xoá các ô không điều khiển sau khi gửi thành công. Với form phức tạp, thư viện như React Hook Form vẫn được dùng rộng rãi. Hãy bắt đầu bằng cách controlled ở trên để hiểu cơ chế, rồi chọn công cụ theo nhu cầu.
+
+## Đừng quên khả năng tiếp cận
+
+- Mỗi ô có `label` nối bằng `htmlFor` và `id`.
+- Dùng `button` cho hành động, `a` cho điều hướng.
+- Thông báo lỗi là chữ, không chỉ đổi màu viền.
+- Sau khi gửi lỗi, cân nhắc đưa focus tới ô đầu tiên sai để người dùng bàn phím và trình đọc màn hình biết.
+
+## Lỗi thường gặp
+
+- **Viết `onClick={ham()}`** thay vì `onClick={ham}` hoặc `onClick={() => ham()}`.
+- **Đặt `value` không có `onChange`**: ô nhập không gõ được.
+- **Quên `e.preventDefault()`** trong submit.
+- **Gán `value` ban đầu là `undefined`** rồi sau đó thành chuỗi: React cảnh báo chuyển từ không điều khiển sang có điều khiển. Hãy khởi tạo bằng `""`.
+- **Lưu số vào state từ ô nhập** mà không đổi kiểu: `e.target.value` luôn là chuỗi.
+
+## Tóm tắt
+
+- Sự kiện viết `camelCase` và nhận **hàm** chứ không phải kết quả gọi hàm.
+- Ô nhập có điều khiển: `value` lấy từ state, `onChange` cập nhật state.
+- Form nhiều trường dùng một đối tượng state với `name` và computed key.
+- Gắn `onSubmit` vào form, `preventDefault`, kiểm tra và báo lỗi rõ ràng, dễ tiếp cận.
+- React 19 có `useActionState` và `<form action>` để quản lý gửi form gọn hơn.

@@ -1,0 +1,213 @@
+Render phải thuần khiết, nhưng ứng dụng thật cần làm việc với thế giới bên ngoài React: gọi mạng, đổi tiêu đề tab, đăng ký lắng nghe sự kiện cửa sổ, đặt bộ hẹn giờ. Những việc đó gọi là **tác dụng phụ** (side effect), và `useEffect` là chỗ để chạy chúng **sau khi** React đã vẽ xong giao diện.
+
+## Cú pháp và ý nghĩa
+
+```jsx
+import { useEffect, useState } from "react";
+
+function TieuDeTab({ ten }) {
+  useEffect(() => {
+    document.title = "Xin chào " + ten;
+  }, [ten]);
+
+  return <h1>Xin chào {ten}</h1>;
+}
+```
+
+`useEffect(hamEffect, mangPhuThuoc)`:
+
+- `hamEffect` chạy **sau khi render xong** và giao diện đã lên màn hình.
+- `mangPhuThuoc` liệt kê mọi giá trị từ component mà effect đọc. Effect chạy lại **chỉ khi** có giá trị trong mảng này đổi so với lần render trước.
+
+Ba dạng mảng phụ thuộc:
+
+| Mảng phụ thuộc | Effect chạy khi nào |
+| --- | --- |
+| Không truyền | Sau **mỗi** lần render (hiếm khi cần) |
+| `[]` | Một lần sau lần render đầu tiên |
+| `[a, b]` | Lần đầu, và mỗi khi `a` hoặc `b` đổi |
+
+## Dọn dẹp (cleanup)
+
+Nếu effect tạo ra thứ cần huỷ (đăng ký, hẹn giờ, kết nối), hãy **trả về một hàm dọn dẹp**. React gọi nó trước khi chạy effect lần sau và khi component bị gỡ khỏi trang:
+
+```jsx
+function DongHo() {
+  const [bay, setBay] = useState(new Date());
+
+  useEffect(() => {
+    const id = setInterval(() => setBay(new Date()), 1000);
+    return () => clearInterval(id);        // dọn dẹp
+  }, []);
+
+  return <time>{bay.toLocaleTimeString("vi-VN")}</time>;
+}
+```
+
+Thiếu dọn dẹp, mỗi lần component xuất hiện lại sinh thêm một bộ hẹn giờ chạy mãi: rò rỉ bộ nhớ và hành vi lặp lạ.
+
+```jsx
+function KichThuocCuaSo() {
+  const [rong, setRong] = useState(window.innerWidth);
+
+  useEffect(() => {
+    const khiDoi = () => setRong(window.innerWidth);
+    window.addEventListener("resize", khiDoi);
+    return () => window.removeEventListener("resize", khiDoi);
+  }, []);
+
+  return <p>Cửa sổ rộng {rong}px</p>;
+}
+```
+
+## StrictMode chạy effect hai lần
+
+Ở chế độ phát triển, `<StrictMode>` cố tình **chạy effect, dọn dẹp rồi chạy lại** một lần để kiểm tra bạn đã viết dọn dẹp đúng chưa. Nếu bạn thấy effect chạy hai lần khi phát triển, đó không phải lỗi mà là bài kiểm tra: code đúng sẽ hoạt động như nhau dù chạy một hay hai lần. Ở bản chạy thật (production) chỉ chạy một lần.
+
+## Tải dữ liệu đúng cách
+
+Ví dụ đầy đủ, áp dụng những gì đã học ở bài fetch (kiểm tra `ok`, huỷ request, đủ bốn trạng thái):
+
+```jsx
+function DanhSachBai({ monId }) {
+  const [trangThai, setTrangThai] = useState("dang-tai");
+  const [bai, setBai] = useState([]);
+  const [loi, setLoi] = useState("");
+
+  useEffect(() => {
+    const huy = new AbortController();
+    setTrangThai("dang-tai");
+
+    async function tai() {
+      try {
+        const phanHoi = await fetch("/api/mon/" + monId + "/bai", { signal: huy.signal });
+        if (!phanHoi.ok) throw new Error("Máy chủ trả " + phanHoi.status);
+        setBai(await phanHoi.json());
+        setTrangThai("xong");
+      } catch (e) {
+        if (e.name === "AbortError") return;      // bị huỷ có chủ ý
+        setLoi(e.message);
+        setTrangThai("loi");
+      }
+    }
+    tai();
+
+    return () => huy.abort();                     // đổi monId hoặc rời trang thì huỷ
+  }, [monId]);
+
+  if (trangThai === "dang-tai") return <p role="status">Đang tải...</p>;
+  if (trangThai === "loi") return <p role="alert">Không tải được: {loi}</p>;
+  if (bai.length === 0) return <p>Chưa có bài nào.</p>;
+  return <ul>{bai.map((b) => <li key={b.id}>{b.ten}</li>)}</ul>;
+}
+```
+
+Hai chi tiết quan trọng:
+
+- **Hàm effect không được là `async`** (vì nó phải trả về hàm dọn dẹp hoặc `undefined`, không phải Promise). Khai báo hàm `async` bên trong rồi gọi.
+- **`AbortController` ngăn race condition**: nếu `monId` đổi từ "html" sang "css" khi request đầu chưa xong, phản hồi cũ không được ghi đè kết quả mới.
+
+Trong dự án thực, thường dùng thư viện quản lý dữ liệu từ máy chủ (TanStack Query, SWR) hoặc tính năng tải dữ liệu của framework (Next.js, React Router) thay vì tự viết effect cho mọi chỗ. Chúng xử lý bộ nhớ đệm, thử lại, tải lại khi quay lại tab. Hiểu effect giúp bạn biết chúng làm gì bên dưới.
+
+## Mảng phụ thuộc: đừng nói dối
+
+Mọi biến từ component (props, state, hàm) mà effect đọc đều phải có trong mảng phụ thuộc. Linter của React (`react-hooks/exhaustive-deps`) sẽ báo nếu thiếu.
+
+```jsx
+useEffect(() => {
+  console.log("Lọc theo", tuKhoa);
+}, []);              // SAI: thiếu tuKhoa, effect nhìn thấy giá trị cũ mãi mãi
+
+useEffect(() => {
+  console.log("Lọc theo", tuKhoa);
+}, [tuKhoa]);        // ĐÚNG
+```
+
+Bỏ phụ thuộc đi để "chạy một lần" là lỗi closure cũ (stale closure) quen thuộc: effect chụp giá trị của lần render đầu và không bao giờ thấy giá trị mới.
+
+Nếu đối tượng hoặc hàm tạo ra trong lúc render được đưa vào mảng phụ thuộc, nó là **giá trị mới ở mỗi lần render** nên effect chạy lại liên tục:
+
+```jsx
+const tuyChon = { trang: 1 };                  // đối tượng mới mỗi lần render
+useEffect(() => { tai(tuyChon); }, [tuyChon]); // chạy lại sau mỗi render!
+```
+
+Cách xử lý: đưa giá trị nguyên thuỷ vào (`trang`), hoặc di chuyển đối tượng ra ngoài component, hoặc tạo nó trong effect.
+
+## Bạn có thực sự cần Effect?
+
+Effect chỉ để **đồng bộ với hệ thống bên ngoài**. Rất nhiều việc người mới nhét vào effect nên làm cách khác:
+
+```jsx
+// KHÔNG nên: dùng effect để tính dữ liệu suy ra
+const [tong, setTong] = useState(0);
+useEffect(() => {
+  setTong(gioHang.reduce((t, m) => t + m.gia, 0));
+}, [gioHang]);
+
+// NÊN: tính thẳng trong render
+const tong = gioHang.reduce((t, m) => t + m.gia, 0);
+```
+
+```jsx
+// KHÔNG nên: dùng effect để phản ứng với sự kiện bấm
+useEffect(() => {
+  if (daGui) thongBaoCamOn();
+}, [daGui]);
+
+// NÊN: làm ngay trong hàm xử lý sự kiện
+function xuLyGui() {
+  guiForm();
+  thongBaoCamOn();
+}
+```
+
+Bảng chọn nhanh:
+
+| Việc cần làm | Dùng |
+| --- | --- |
+| Tính giá trị từ props và state | Tính trong render |
+| Phản ứng với thao tác của người dùng | Hàm xử lý sự kiện |
+| Reset state khi props đổi | Đổi `key` của component |
+| Gọi mạng, đăng ký sự kiện cửa sổ, hẹn giờ, đồng bộ với thư viện ngoài | `useEffect` |
+
+Mỗi effect thừa là thêm một lần render phụ và thêm một chỗ để lỗi đồng bộ nảy sinh.
+
+## Thử ngay trong trang
+
+<Demo
+  height={170}
+  scripts
+  caption="Mô phỏng vòng đời: effect chạy, dọn dẹp, rồi chạy lại khi phụ thuộc đổi"
+  html={`<pre id="kq" style="margin:0"></pre>
+<script>
+const nhatKy = [];
+let donDep = null;
+function chayEffect(tuKhoa) {
+  if (donDep) donDep();
+  nhatKy.push("chạy effect: tìm '" + tuKhoa + "'");
+  donDep = () => nhatKy.push("dọn dẹp: huỷ tìm '" + tuKhoa + "'");
+}
+chayEffect("ja");
+chayEffect("jav");
+chayEffect("java");
+document.getElementById("kq").textContent = nhatKy.join("\\n");
+</script>`}
+/>
+
+## Lỗi thường gặp
+
+- **Thiếu hoặc nói dối mảng phụ thuộc**.
+- **Quên dọn dẹp** hẹn giờ, listener, kết nối.
+- **Hàm effect là `async`**.
+- **Tạo đối tượng hoặc hàm trong render rồi đưa vào mảng phụ thuộc**: effect chạy vô hạn.
+- **Dùng effect để tính dữ liệu suy ra hoặc phản ứng với sự kiện**.
+- **Cập nhật state trong effect không điều kiện** khiến vòng lặp render vô tận.
+
+## Tóm tắt
+
+- `useEffect` chạy tác dụng phụ sau khi render, đồng bộ với thứ bên ngoài React.
+- Mảng phụ thuộc liệt kê mọi giá trị effect đọc; hàm trả về dùng để dọn dẹp.
+- Effect trong StrictMode chạy hai lần ở chế độ phát triển để lộ lỗi thiếu dọn dẹp.
+- Khi tải dữ liệu: kiểm tra `response.ok`, dùng `AbortController`, xử lý đủ trạng thái.
+- Trước khi viết effect, hỏi xem có thể tính trong render hoặc làm trong sự kiện không.

@@ -4,6 +4,7 @@ import { transform } from "sucrase";
 import { getSubjects } from "../core/registry.ts";
 import { runInSandbox } from "../core/runner/sandbox.ts";
 import { javascriptSolutions } from "./solutions/javascript.ts";
+import { reactSolutions } from "./solutions/react.ts";
 
 /** Lời giải mẫu theo môn: dùng để đảm bảo test của bài tập đúng và có thể đạt được. */
 const SOLUTIONS: Record<string, Record<string, string>> = {
@@ -20,6 +21,7 @@ const SOLUTIONS: Record<string, Record<string, string>> = {
   }`,
   },
   javascript: javascriptSolutions,
+  react: reactSolutions,
 };
 
 const js = (ts: string) => transform(ts, { transforms: ["typescript"] }).code;

@@ -1,0 +1,193 @@
+Khi giao diện lớn lên, việc tự tay dùng `document.querySelector` rồi sửa từng phần tử như bài DOM nhanh chóng thành mớ rối: bạn phải nhớ cập nhật mọi chỗ liên quan mỗi khi dữ liệu đổi. React giải bằng cách đảo ngược cách nghĩ: bạn **mô tả giao diện nên trông thế nào ứng với dữ liệu hiện tại**, còn React lo việc cập nhật trang cho khớp.
+
+## Ý tưởng cốt lõi
+
+```text
+giao diện = hàm(dữ liệu)
+```
+
+Bạn viết một hàm nhận dữ liệu và trả về mô tả giao diện. Khi dữ liệu đổi, React gọi lại hàm đó, so sánh kết quả mới với kết quả cũ và chỉ sửa đúng phần khác biệt trên trang. Cách làm này gọi là **khai báo** (declarative), đối lập với cách ra lệnh từng bước của DOM thuần (imperative).
+
+## Component là hàm trả về giao diện
+
+```jsx
+function LoiChao() {
+  return <h1>Xin chào, React!</h1>;
+}
+```
+
+- Tên component **bắt đầu bằng chữ hoa** (`LoiChao`); chữ thường (`div`, `h1`) React hiểu là thẻ HTML.
+- Hàm trả về **JSX**: cú pháp giống HTML nằm ngay trong JavaScript.
+- Dùng component như một thẻ: `<LoiChao />`.
+
+```jsx
+function App() {
+  return (
+    <main>
+      <LoiChao />
+      <LoiChao />
+    </main>
+  );
+}
+```
+
+Mỗi `<LoiChao />` là một bản độc lập. Chia giao diện thành các component nhỏ, mỗi cái lo một việc, là kỹ năng trung tâm của React.
+
+## JSX không phải HTML
+
+JSX được công cụ build (Vite, Next.js...) biên dịch thành lời gọi hàm JavaScript. Vì thế có vài khác biệt so với HTML:
+
+```jsx
+function TheThongTin() {
+  const ten = "Lan";
+  const diem = 8.5;
+
+  return (
+    <section className="the" id="the-lan">
+      <h2>{ten}</h2>
+      <p>Điểm: {diem * 2} / 20</p>
+      <label htmlFor="ghi-chu">Ghi chú</label>
+      <input id="ghi-chu" defaultValue="" />
+      <img src="lan.png" alt="Ảnh của Lan" />
+    </section>
+  );
+}
+```
+
+| HTML | JSX | Lý do |
+| --- | --- | --- |
+| `class` | `className` | `class` là từ khoá của JavaScript |
+| `for` | `htmlFor` | `for` cũng là từ khoá |
+| `onclick` | `onClick` | Thuộc tính viết `camelCase` |
+| `style="color: red"` | `style={{ color: "red" }}` | `style` nhận **đối tượng** |
+| `<img>`, `<br>` | `<img />`, `<br />` | Mọi thẻ phải đóng |
+
+Ngoặc nhọn `{ }` mở cửa trở lại JavaScript ngay trong JSX: bất kỳ **biểu thức** nào (biến, phép tính, gọi hàm) đều đặt vào được. Câu lệnh như `if` hay `for` thì không.
+
+```jsx
+<p style={{ color: diem >= 8 ? "green" : "crimson", fontWeight: 600 }}>
+  {ten.toUpperCase()}
+</p>
+```
+
+Dấu ngoặc nhọn đôi `{{ }}` ở `style` không phải cú pháp đặc biệt: ngoài là "chèn JavaScript", trong là một đối tượng.
+
+## Quy tắc của JSX
+
+**1. Trả về một phần tử gốc.** Nếu cần nhiều phần tử mà không muốn thêm thẻ thừa, bọc bằng Fragment `<>...</>`:
+
+```jsx
+function HaiDong() {
+  return (
+    <>
+      <h1>Tiêu đề</h1>
+      <p>Đoạn văn</p>
+    </>
+  );
+}
+```
+
+**2. Đóng mọi thẻ.** `<input />`, không phải `<input>`.
+
+**3. Chữ trong JSX được React tự thoát (escape).** Chèn nội dung người dùng nhập vào `{...}` là an toàn trước XSS, khác với `innerHTML`.
+
+```jsx
+const nhap = '<img src=x onerror="alert(1)">';
+<p>{nhap}</p>   // hiện nguyên chuỗi như chữ, không chạy mã
+```
+
+Có API `dangerouslySetInnerHTML` để chèn HTML thô; cái tên đã nói lên mức độ cẩn thận cần có.
+
+## Component phải thuần khiết
+
+Một component nên **chỉ tính JSX từ đầu vào** của nó, đúng như hàm thuần khiết ở bài Hàm:
+
+```jsx
+// Tốt: cùng props, cùng kết quả
+function Gia({ so }) {
+  return <span>{so.toLocaleString("vi-VN")} ₫</span>;
+}
+
+// Xấu: sửa biến bên ngoài trong lúc render
+let dem = 0;
+function DongDem() {
+  dem++;                     // tác dụng phụ trong render
+  return <p>Lần {dem}</p>;   // kết quả khác nhau mỗi lần gọi
+}
+```
+
+React có thể gọi lại component bất kỳ lúc nào (và trong chế độ phát triển `StrictMode` còn cố tình gọi hai lần để lộ lỗi kiểu này). Việc cần tác dụng phụ (gọi mạng, đổi tiêu đề trang) có chỗ riêng: sự kiện và `useEffect`, sẽ học ở các bài sau.
+
+## Cấu trúc một dự án nhỏ
+
+Cách nhanh nhất để thử là tạo dự án bằng một công cụ có sẵn:
+
+```bash
+npm create vite@latest hoc-react -- --template react
+cd hoc-react
+npm install
+npm run dev
+```
+
+Điểm vào của ứng dụng gắn component gốc vào trang:
+
+```jsx
+// main.jsx
+import { createRoot } from "react-dom/client";
+import App from "./App.jsx";
+
+createRoot(document.getElementById("root")).render(<App />);
+```
+
+Mỗi component thường nằm trong file riêng cùng tên (`LoiChao.jsx`) và được `export`/`import` như bài Module.
+
+## Ví dụ: thẻ khoá học
+
+```jsx
+function TheKhoaHoc({ ten, soBai, gia }) {
+  return (
+    <article className="the-khoa-hoc">
+      <h3>{ten}</h3>
+      <p>{soBai} bài học</p>
+      <p>{gia === 0 ? "Miễn phí" : gia.toLocaleString("vi-VN") + " ₫"}</p>
+    </article>
+  );
+}
+
+export default function DanhSachKhoa() {
+  return (
+    <section>
+      <TheKhoaHoc ten="HTML và CSS" soBai={13} gia={0} />
+      <TheKhoaHoc ten="JavaScript" soBai={14} gia={199000} />
+    </section>
+  );
+}
+```
+
+Kết quả hiển thị trên trang:
+
+<Demo
+  height={190}
+  caption="Hai thẻ khoá học được sinh ra từ cùng một component"
+  html={`<style>.the{border:1px solid #cbd5e1;border-radius:8px;padding:8px 14px;margin-bottom:8px}.the h3{margin:0}.the p{margin:2px 0;color:#475569}</style>
+<article class="the"><h3>HTML và CSS</h3><p>13 bài học</p><p>Miễn phí</p></article>
+<article class="the"><h3>JavaScript</h3><p>14 bài học</p><p>199.000 ₫</p></article>`}
+/>
+
+Hãy để ý: `TheKhoaHoc` không biết nó được dùng ở đâu hay bao nhiêu lần. Nó chỉ nhận dữ liệu qua tham số và trả về giao diện. Tham số đó gọi là **props**, chủ đề của bài kế tiếp.
+
+## Lỗi thường gặp
+
+- **Đặt tên component chữ thường**: React coi là thẻ HTML và không tìm thấy.
+- **Dùng `class` thay `className`**: React cảnh báo trong console.
+- **Trả về nhiều phần tử gốc** mà không có Fragment.
+- **Đặt câu lệnh `if` vào trong `{}`**: chỉ chấp nhận biểu thức; dùng toán tử ba ngôi hoặc `&&`.
+- **Sửa biến ngoài hay gọi API ngay trong thân component** thay vì trong sự kiện hoặc effect.
+
+## Tóm tắt
+
+- React cho bạn mô tả giao diện như hàm của dữ liệu; nó tự cập nhật trang.
+- Component là hàm có tên viết hoa, trả về JSX.
+- JSX là JavaScript, không phải HTML: `className`, `htmlFor`, `style` là đối tượng, đóng mọi thẻ, một phần tử gốc (hoặc Fragment).
+- `{ }` chèn biểu thức JavaScript, nội dung được tự động thoát an toàn.
+- Component phải thuần khiết: chỉ tính giao diện từ đầu vào.

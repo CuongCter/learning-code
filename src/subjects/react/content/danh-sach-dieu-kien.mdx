@@ -1,0 +1,203 @@
+Giao diện thật luôn có hai việc lặp đi lặp lại: **hiển thị một danh sách** (bài học, sản phẩm, bình luận) và **hiển thị có điều kiện** (đã đăng nhập hay chưa, đang tải hay đã xong). Cả hai làm bằng JavaScript thông thường bạn đã biết.
+
+## Hiển thị danh sách bằng map
+
+JSX chấp nhận **mảng các phần tử**. Biến mảng dữ liệu thành mảng JSX bằng `map`:
+
+```jsx
+const monHoc = [
+  { id: "html", ten: "HTML và CSS", soBai: 13 },
+  { id: "js", ten: "JavaScript", soBai: 14 },
+  { id: "react", ten: "React", soBai: 12 },
+];
+
+function DanhSachMon() {
+  return (
+    <ul>
+      {monHoc.map((mon) => (
+        <li key={mon.id}>
+          {mon.ten} ({mon.soBai} bài)
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+Kết quả:
+
+<Demo
+  height={130}
+  caption="Ba mục sinh ra từ mảng dữ liệu"
+  html={`<ul><li>HTML và CSS (13 bài)</li><li>JavaScript (14 bài)</li><li>React (12 bài)</li></ul>`}
+/>
+
+## key: danh tính của từng phần tử
+
+Mỗi phần tử trong danh sách **bắt buộc** có `key`: một giá trị **duy nhất giữa các anh em** và **ổn định** theo thời gian. React dùng nó để nhận ra phần tử nào được thêm, bớt, di chuyển khi danh sách đổi, nhờ vậy giữ đúng state và chỉ cập nhật phần cần thiết.
+
+```jsx
+// Tốt: id từ dữ liệu
+{ds.map((x) => <Muc key={x.id} {...x} />)}
+
+// Chấp nhận được khi danh sách tĩnh, không bao giờ sắp xếp lại hay chèn giữa
+{ds.map((x, i) => <Muc key={i} {...x} />)}
+
+// Tệ: key đổi mỗi lần render, React tạo lại toàn bộ phần tử
+{ds.map((x) => <Muc key={Math.random()} {...x} />)}
+```
+
+Chỉ số mảng làm `key` gây lỗi khó hiểu khi danh sách có thể đổi thứ tự hoặc xoá giữa. Ví dụ: danh sách ô nhập, xoá phần tử đầu thì giá trị đã gõ "nhảy" sang phần tử khác, vì React nghĩ phần tử vị trí 0 vẫn là cái cũ.
+
+`key` đặt trên phần tử **ngoài cùng** trả về trong `map`, không đặt trong component con. Nó cũng không được truyền vào props (component không đọc được `props.key`).
+
+## Lọc và sắp xếp trước khi hiển thị
+
+Dữ liệu gốc giữ nguyên, **biến đổi trong lúc render** bằng các hàm bạn đã học:
+
+```jsx
+function BangDiem({ hocVien }) {
+  const [chiDat, setChiDat] = useState(false);
+
+  const hienThi = hocVien
+    .filter((h) => !chiDat || h.diem >= 5)
+    .toSorted((a, b) => b.diem - a.diem);
+
+  return (
+    <>
+      <label>
+        <input type="checkbox" checked={chiDat} onChange={(e) => setChiDat(e.target.checked)} />
+        Chỉ hiện người đạt
+      </label>
+      <ol>
+        {hienThi.map((h) => (
+          <li key={h.id}>{h.ten}: {h.diem}</li>
+        ))}
+      </ol>
+    </>
+  );
+}
+```
+
+Chú ý dùng `toSorted` (hoặc `[...mang].sort`) vì `sort` sửa mảng gốc, mà **props không được sửa**.
+
+## Hiển thị có điều kiện
+
+Không có cú pháp đặc biệt: dùng `if`, `&&`, toán tử ba ngôi ngay trong JavaScript.
+
+```jsx
+function ChaoMung({ nguoiDung }) {
+  // 1. if + return sớm: dễ đọc nhất cho nhánh lớn
+  if (!nguoiDung) {
+    return <a href="/dang-nhap">Đăng nhập</a>;
+  }
+
+  return (
+    <div>
+      {/* 2. toán tử ba ngôi: hai phương án */}
+      <p>{nguoiDung.laThanhVien ? "Thành viên" : "Khách"}</p>
+
+      {/* 3. &&: hiện hoặc không */}
+      {nguoiDung.thongBao > 0 && <span>{nguoiDung.thongBao} thông báo mới</span>}
+    </div>
+  );
+}
+```
+
+**Cái bẫy của `&&` với số.** Vế trái là `0` sẽ hiển thị chữ `0` trên trang vì React in số `0`:
+
+```jsx
+{soThongBao && <Chuong />}          // soThongBao = 0 → hiện "0"
+{soThongBao > 0 && <Chuong />}      // đúng: vế trái là boolean
+```
+
+`false`, `null`, `undefined` và chuỗi rỗng không hiển thị gì, nhưng `0` thì có. Hãy luôn biến vế trái thành boolean.
+
+## Ba trạng thái của dữ liệu
+
+Mọi danh sách tải từ xa có ít nhất bốn tình huống mà giao diện phải xử lý, đúng như bài fetch:
+
+```jsx
+function DanhSachBai({ trangThai, bai, loi }) {
+  if (trangThai === "dang-tai") return <p role="status">Đang tải bài học...</p>;
+  if (trangThai === "loi") return <p role="alert">Không tải được: {loi}. Hãy thử lại.</p>;
+  if (bai.length === 0) return <p>Chưa có bài học nào. Hãy quay lại sau.</p>;
+
+  return (
+    <ul>
+      {bai.map((b) => (
+        <li key={b.id}>{b.ten}</li>
+      ))}
+    </ul>
+  );
+}
+```
+
+Trạng thái rỗng và lỗi không phải chuyện phụ: chúng là lúc người dùng cần được chỉ dẫn rõ nhất.
+
+## Component hoá khi mục phức tạp
+
+Khi nội dung mỗi mục dài ra, tách thành component riêng cho dễ đọc, `key` vẫn đặt ở chỗ gọi:
+
+```jsx
+function MucBai({ bai, daHoc, khiBam }) {
+  return (
+    <li className={daHoc ? "da-hoc" : ""}>
+      <button onClick={() => khiBam(bai.id)}>
+        {daHoc ? "✓ " : ""}{bai.ten}
+      </button>
+    </li>
+  );
+}
+
+function DanhSach({ dsBai, daHoc, chon }) {
+  return (
+    <ul>
+      {dsBai.map((b) => (
+        <MucBai key={b.id} bai={b} daHoc={daHoc.has(b.id)} khiBam={chon} />
+      ))}
+    </ul>
+  );
+}
+```
+
+## Nhóm dữ liệu khi hiển thị
+
+Với dữ liệu cần nhóm (bài học theo chặng), tính cấu trúc nhóm trước rồi lồng hai `map`:
+
+```jsx
+function ChuongTrinh({ chang }) {
+  return (
+    <ol>
+      {chang.map((c) => (
+        <li key={c.id}>
+          <h3>{c.ten}</h3>
+          <ul>
+            {c.bai.map((b) => (
+              <li key={b.id}>{b.ten}</li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ol>
+  );
+}
+```
+
+Bạn sẽ thấy đúng cấu trúc này ở trang môn học của ứng dụng này.
+
+## Lỗi thường gặp
+
+- **Thiếu `key`** hoặc dùng `key` trùng nhau: React cảnh báo trong console.
+- **Dùng chỉ số mảng làm `key`** cho danh sách thay đổi được.
+- **`&&` với số** để lộ chữ `0`.
+- **Sửa mảng props khi sắp xếp** (`props.ds.sort()`).
+- **Thiếu trạng thái đang tải, rỗng và lỗi**.
+- **Tính toán nặng trong `map`** mà không cần: tính một lần ngoài vòng lặp.
+
+## Tóm tắt
+
+- Dùng `map` biến mảng dữ liệu thành mảng JSX; mỗi phần tử cần `key` duy nhất và ổn định, tốt nhất là id.
+- Lọc và sắp xếp trong lúc render mà không sửa dữ liệu gốc.
+- Hiển thị có điều kiện bằng `if`, `&&`, toán tử ba ngôi; cẩn thận với `&&` và số `0`.
+- Luôn xử lý trạng thái đang tải, rỗng, lỗi.

@@ -3,22 +3,6 @@ import { outline } from "./outline.ts";
 /** Công nghệ và framework: áp dụng ngôn ngữ vào một mảng việc cụ thể. */
 export const techOutlines = [
   outline({
-    id: "react",
-    title: "React",
-    description: "Thư viện dựng giao diện từ các thành phần nhỏ. Phổ biến nhất ở frontend.",
-    icon: "RE",
-    color: "#0e7490",
-    kind: "tech",
-    level: 2,
-    usedFor: ["Frontend"],
-    prerequisites: ["javascript", "web-co-ban"],
-    stages: [
-      ["Nền tảng", "Component và JSX", "Props và state", "Xử lý sự kiện và form"],
-      ["Hook", "useEffect và dữ liệu bất đồng bộ", "Context", "Hook tự viết"],
-      ["Ứng dụng thật", "Định tuyến", "Quản lý state lớn", "Kiểm thử component"],
-    ],
-  }),
-  outline({
     id: "nodejs",
     title: "Node.js",
     description: "Chạy JavaScript trên máy chủ để viết API và công cụ dòng lệnh.",

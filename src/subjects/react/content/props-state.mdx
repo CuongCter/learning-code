@@ -1,0 +1,224 @@
+Giao diện hữu ích phải **thay đổi theo thời gian**: bấm nút thì số đếm tăng, gõ chữ thì danh sách lọc lại. Hai khái niệm mô tả dữ liệu của một component: **props** là dữ liệu truyền vào từ ngoài, **state** là dữ liệu component tự nhớ và tự thay đổi.
+
+## Props: đầu vào của component
+
+Props là đối tượng chứa các thuộc tính cha truyền xuống. Cách dùng thường gặp là destructuring ngay ở tham số:
+
+```jsx
+function NutBam({ nhan, mau = "xanh", voHieu = false }) {
+  return (
+    <button className={"nut nut-" + mau} disabled={voHieu}>
+      {nhan}
+    </button>
+  );
+}
+
+<NutBam nhan="Lưu" />
+<NutBam nhan="Xoá" mau="do" />
+<NutBam nhan="Đang xử lý" voHieu />
+```
+
+- Giá trị chuỗi viết trong ngoặc kép: `nhan="Lưu"`. Mọi kiểu khác (số, mảng, hàm, biểu thức) viết trong `{ }`: `soBai={13}`.
+- Thuộc tính boolean viết `voHieu` là tương đương `voHieu={true}`.
+- Giá trị mặc định đặt ngay ở destructuring.
+
+**Props chỉ đọc.** Component không bao giờ được sửa props của chính nó (như hàm không sửa đối số). Cần thay đổi thì phải có state, hoặc yêu cầu cha đổi.
+
+### Props đặc biệt: children
+
+Nội dung nằm **giữa** thẻ mở và thẻ đóng được truyền vào qua `children`:
+
+```jsx
+function The({ tieuDe, children }) {
+  return (
+    <section className="the">
+      <h2>{tieuDe}</h2>
+      {children}
+    </section>
+  );
+}
+
+<The tieuDe="Bài mới">
+  <p>JavaScript căn bản đã sẵn sàng.</p>
+  <a href="/javascript">Học ngay</a>
+</The>
+```
+
+Cách này tạo ra các component "khung" (thẻ, hộp thoại, bố cục) dùng lại cho mọi nội dung.
+
+## State: bộ nhớ của component
+
+Biến thường bị mất sau mỗi lần hàm chạy, và thay đổi nó cũng không khiến React vẽ lại. Vì vậy cần **state** qua hook `useState`:
+
+```jsx
+import { useState } from "react";
+
+function BoDem() {
+  const [dem, setDem] = useState(0);
+
+  return (
+    <button onClick={() => setDem(dem + 1)}>
+      Đã bấm {dem} lần
+    </button>
+  );
+}
+```
+
+- `useState(0)` khai báo state với giá trị khởi đầu `0`.
+- Trả về **một cặp**: giá trị hiện tại (`dem`) và hàm để đổi nó (`setDem`).
+- Gọi `setDem(...)` làm hai việc: lưu giá trị mới **và** yêu cầu React vẽ lại component.
+
+Mỗi component có state **riêng**. Hai `<BoDem />` đếm độc lập.
+
+## State là ảnh chụp (snapshot)
+
+Đây là điểm dễ nhầm nhất. Trong một lần render, `dem` là một **hằng số**: giá trị của lần render đó. Gọi `setDem` không đổi `dem` ngay mà lên lịch cho lần render tiếp theo:
+
+```jsx
+function Thu() {
+  const [dem, setDem] = useState(0);
+
+  function tangBa() {
+    setDem(dem + 1);   // dem là 0 → đặt thành 1
+    setDem(dem + 1);   // dem vẫn là 0 → đặt thành 1
+    setDem(dem + 1);   // dem vẫn là 0 → đặt thành 1
+  }
+  // Sau khi bấm: dem là 1, không phải 3
+}
+```
+
+Muốn tính dựa trên giá trị mới nhất, truyền **hàm cập nhật** (updater), React sẽ đưa giá trị đang chờ vào:
+
+```jsx
+function tangBa() {
+  setDem((d) => d + 1);
+  setDem((d) => d + 1);
+  setDem((d) => d + 1);
+}
+// Sau khi bấm: dem là 3
+```
+
+Quy tắc dùng: khi giá trị mới **phụ thuộc giá trị cũ**, dùng dạng hàm `setX((cu) => ...)`.
+
+Cùng nguyên lý, đây là hậu quả của **closure** bạn đã học: hàm `tangBa` của lần render đó đã "chụp" `dem` của lần render đó.
+
+<Demo
+  height={150}
+  scripts
+  caption="Mô phỏng bằng JavaScript thuần: ba lần đặt từ cùng một ảnh chụp"
+  html={`<pre id="kq" style="margin:0"></pre>
+<script>
+let dem = 0;                      // giá trị của "lần render" này
+const anhChup = dem;              // closure chụp lại
+const hangDoi = [];
+const setDemKieuGiaTri = (v) => hangDoi.push(() => v);
+const setDemKieuHam = (f) => hangDoi.push(f);
+
+setDemKieuGiaTri(anhChup + 1);
+setDemKieuGiaTri(anhChup + 1);
+setDemKieuGiaTri(anhChup + 1);
+const a = hangDoi.reduce((d, f) => f(d), 0);
+
+hangDoi.length = 0;
+setDemKieuHam((d) => d + 1);
+setDemKieuHam((d) => d + 1);
+setDemKieuHam((d) => d + 1);
+const b = hangDoi.reduce((d, f) => f(d), 0);
+
+document.getElementById("kq").textContent =
+  "Dạng giá trị: " + a + "\\nDạng hàm: " + b;
+</script>`}
+/>
+
+## Không bao giờ sửa state trực tiếp
+
+React chỉ biết state đã đổi khi **tham chiếu mới** được đưa cho `setX`. Sửa tại chỗ không báo cho React:
+
+```jsx
+const [nguoi, setNguoi] = useState({ ten: "Lan", tuoi: 22 });
+
+// SAI: sửa trực tiếp, React không biết gì để vẽ lại
+nguoi.tuoi = 23;
+
+// ĐÚNG: tạo đối tượng mới
+setNguoi({ ...nguoi, tuoi: 23 });
+```
+
+Mảng cũng vậy. Bảng đối chiếu:
+
+| Việc | Cách làm (không sửa tại chỗ) |
+| --- | --- |
+| Thêm | `setDs([...ds, moi])` |
+| Xoá | `setDs(ds.filter((x) => x.id !== id))` |
+| Sửa một phần tử | `setDs(ds.map((x) => (x.id === id ? { ...x, daXong: true } : x)))` |
+| Sắp xếp | `setDs([...ds].sort(...))` |
+
+Đây chính là lý do bài Mảng và bài Đối tượng nhấn mạnh spread, `map`, `filter`: React dựa trên những kỹ thuật đó. Tránh `push`, `splice`, gán thuộc tính trên state.
+
+## Nâng state lên cha
+
+Khi hai component anh em cần dùng chung dữ liệu, đưa state lên **cha gần nhất** của cả hai, rồi truyền xuống bằng props. Muốn con đổi được state của cha, cha truyền thêm một **hàm**:
+
+```jsx
+function TimKiem() {
+  const [tuKhoa, setTuKhoa] = useState("");
+
+  return (
+    <>
+      <OTimKiem giaTri={tuKhoa} khiDoi={setTuKhoa} />
+      <KetQua tuKhoa={tuKhoa} />
+    </>
+  );
+}
+
+function OTimKiem({ giaTri, khiDoi }) {
+  return <input value={giaTri} onChange={(e) => khiDoi(e.target.value)} />;
+}
+
+function KetQua({ tuKhoa }) {
+  return <p>Đang tìm: {tuKhoa || "(chưa nhập)"}</p>;
+}
+```
+
+Dữ liệu chảy **một chiều**: từ cha xuống con qua props, còn sự kiện đi ngược lên qua các hàm callback. Luồng này khiến việc lần theo dữ liệu dễ hơn nhiều.
+
+## Đừng lưu cái có thể tính ra
+
+State chỉ nên chứa **thông tin tối thiểu**. Mọi thứ suy ra từ state hoặc props thì tính ngay trong lúc render:
+
+```jsx
+// Thừa: tongTien có thể tính từ gioHang
+const [gioHang, setGioHang] = useState([]);
+const [tongTien, setTongTien] = useState(0);   // dễ lệch với gioHang
+
+// Gọn: tính ra mỗi lần render
+const tong = gioHang.reduce((t, m) => t + m.gia * m.soLuong, 0);
+```
+
+Hai nguồn sự thật cho cùng một thông tin luôn có ngày lệch nhau.
+
+## Reset state bằng key
+
+Đổi `key` của component sẽ khiến React coi đó là component **mới** và bỏ state cũ:
+
+```jsx
+<FormChinhSua key={nguoiDung.id} nguoiDung={nguoiDung} />
+```
+
+Khi chuyển sang người dùng khác, form tự về trạng thái ban đầu mà không cần `useEffect` đồng bộ.
+
+## Lỗi thường gặp
+
+- **Sửa state trực tiếp** (`ds.push`, `obj.x = 1`).
+- **Đọc state ngay sau `setX`** và mong nó đã đổi.
+- **Quên dùng dạng hàm** khi giá trị mới phụ thuộc giá trị cũ.
+- **Sao chép props vào state** rồi lệch khi props đổi: chỉ làm khi thực sự muốn giá trị khởi đầu.
+- **Lưu dữ liệu suy ra được vào state**.
+
+## Tóm tắt
+
+- Props: đầu vào chỉ đọc từ cha; `children` là nội dung nằm giữa thẻ.
+- State: bộ nhớ của component qua `useState`; gọi `setX` để lưu và vẽ lại.
+- State là ảnh chụp của mỗi lần render; dùng `setX((cu) => ...)` khi phụ thuộc giá trị cũ.
+- Không sửa state tại chỗ: tạo bản sao mới bằng spread, `map`, `filter`.
+- Nâng state lên cha chung khi cần chia sẻ; chỉ lưu thông tin tối thiểu.
