@@ -1,0 +1,126 @@
+Kiểm thử là cách bạn **chứng minh bằng code** rằng code của mình làm đúng. Có test tốt, bạn dám sửa, dám tái cấu trúc, dám nâng cấp thư viện mà không phải run rẩy. Bài đầu tiên trả lời: kiểm thử để làm gì, có những loại nào, và nên chia sức ra sao.
+
+## Vì sao phải viết test
+
+- **Bắt lỗi sớm.** Lỗi tìm thấy lúc viết code rẻ hơn hàng chục lần so với lỗi người dùng báo.
+- **Dám thay đổi.** Test là lưới an toàn: sửa xong chạy lại, đỏ thì biết ngay hỏng chỗ nào.
+- **Tài liệu sống.** Test cho thấy hàm được dùng thế nào và các trường hợp biên.
+- **Thiết kế tốt hơn.** Code khó test thường là code gắn kết chặt; nghĩ đến test buộc bạn tách phần logic ra.
+
+Test **không** chứng minh phần mềm không có lỗi; nó chỉ chứng minh những tình huống bạn nghĩ tới đang chạy đúng.
+
+## Một test đầu tiên
+
+Không cần thư viện để hiểu bản chất: test là code gọi code khác và so sánh kết quả với mong đợi.
+
+```js
+function tinhGiamGia(gia, phanTram) {
+  if (phanTram < 0 || phanTram > 100) throw new RangeError("Phần trăm phải từ 0 đến 100");
+  return gia - (gia * phanTram) / 100;
+}
+
+function kiemTra(ten, dieuKien) {
+  console.log((dieuKien ? "ĐẠT   " : "HỎNG  ") + ten);
+}
+
+kiemTra("giảm 10% của 200 còn 180", tinhGiamGia(200, 10) === 180);
+kiemTra("giảm 0% giữ nguyên giá", tinhGiamGia(200, 0) === 200);
+kiemTra("giảm 100% còn 0", tinhGiamGia(200, 100) === 0);
+
+let nem = false;
+try { tinhGiamGia(200, 120); } catch (e) { nem = e instanceof RangeError; }
+kiemTra("phần trăm 120 bị từ chối", nem);
+```
+
+Các thư viện (Vitest, Jest, pytest, JUnit) chỉ làm việc này gọn hơn và báo cáo đẹp hơn.
+
+## Các loại kiểm thử
+
+| Loại | Kiểm tra gì | Tốc độ | Độ tin cậy về hệ thống thật |
+| --- | --- | --- | --- |
+| **Unit** (đơn vị) | Một hàm, một class riêng lẻ | Mili giây | Thấp, nhưng chỉ ra lỗi rất chính xác |
+| **Integration** (tích hợp) | Nhiều phần phối hợp: code và cơ sở dữ liệu, API và dịch vụ | Giây | Trung bình |
+| **End-to-end** (E2E) | Cả ứng dụng như người dùng thật, trong trình duyệt | Giây đến phút | Cao nhưng chậm và dễ chập chờn |
+
+Ngoài ra còn: kiểm thử **hiệu năng** (chịu tải), **bảo mật**, **khả năng tiếp cận** (a11y), **hồi quy** (đảm bảo lỗi cũ không quay lại), kiểm thử **thủ công** khám phá.
+
+## Kim tự tháp kiểm thử
+
+```text
+        /\
+       /E2E\          ít, chậm, đắt, bao phủ luồng quan trọng nhất
+      /------\
+     /Tích hợp\       vừa phải
+    /----------\
+   /   Unit     \     nhiều, nhanh, rẻ
+  /--------------\
+```
+
+Ý tưởng: **nhiều test nhỏ và nhanh ở đáy, ít test lớn và chậm ở đỉnh.** Lý do: test E2E chậm, mong manh và khó chỉ ra lỗi nằm ở đâu, nên chỉ dùng cho vài luồng sống còn (đăng nhập, thanh toán). Phần lớn logic được kiểm bằng unit và integration test.
+
+Phản mẫu hay gặp là **hình nón kem**: ngược lại, quá nhiều test E2E và thủ công, ít unit test; bộ test chạy hàng giờ và hay đỏ vô cớ.
+
+Một mô hình khác cho frontend là **"chiếc cúp"** (testing trophy): nhấn mạnh test tích hợp giữa các component thật, vì chúng gần với cách người dùng dùng nhất. Dù mô hình nào, nguyên tắc chung giống nhau: kiểm thử ở tầng **rẻ nhất mà vẫn bắt được loại lỗi đó**.
+
+## Thế nào là một test tốt
+
+Nhớ chữ viết tắt **F.I.R.S.T.**:
+
+- **Fast**: chạy nhanh; test chậm thì không ai chạy.
+- **Isolated** (độc lập): không phụ thuộc test khác hay thứ tự chạy.
+- **Repeatable**: chạy lúc nào cũng cùng kết quả; không phụ thuộc đồng hồ thật, mạng thật, số ngẫu nhiên.
+- **Self-validating**: tự báo đạt hay hỏng, không cần người đọc kết quả.
+- **Timely**: viết đúng lúc, cùng hoặc ngay sau khi viết code.
+
+Cấu trúc một test theo mẫu **Arrange, Act, Assert** (Sắp đặt, Hành động, Khẳng định):
+
+```js
+it("áp mã giảm giá cho đơn hàng", () => {
+  // Arrange: chuẩn bị
+  const don = { tongTien: 200000, ma: "GIAM10" };
+
+  // Act: thực hiện
+  const ketQua = apMaGiamGia(don);
+
+  // Assert: khẳng định
+  expect(ketQua.tongTien).toBe(180000);
+});
+```
+
+Đặt tên test mô tả **hành vi**: "áp mã giảm giá cho đơn hàng", không phải "test1" hay "testApMa".
+
+## Phát triển hướng kiểm thử (TDD)
+
+TDD đảo ngược thứ tự: **viết test trước**.
+
+1. **Đỏ**: viết một test cho tính năng chưa có; chạy, thấy nó hỏng.
+2. **Xanh**: viết code vừa đủ để test đạt.
+3. **Tái cấu trúc**: dọn code cho sạch, test vẫn xanh.
+
+Lặp vòng ngắn (vài phút). Lợi ích: bạn luôn có test, thiết kế hướng tới dễ dùng, và tránh viết code thừa. Không bắt buộc áp dụng mọi lúc, nhưng cực kỳ hợp khi **sửa lỗi**: viết test tái hiện lỗi trước (thấy đỏ), rồi sửa cho xanh để lỗi không bao giờ quay lại.
+
+## Độ phủ (coverage) không phải mục tiêu
+
+Công cụ đo độ phủ cho biết bao nhiêu phần trăm dòng code được test chạy qua. Nó hữu ích để **tìm vùng chưa được kiểm tra**, nhưng:
+
+- 100% độ phủ không nghĩa là không có lỗi: test chạy qua dòng code mà **không khẳng định gì** vẫn được tính.
+- Theo đuổi con số dẫn tới test vô nghĩa.
+
+Hãy ưu tiên: logic nghiệp vụ quan trọng, các trường hợp biên, và các lỗi từng xảy ra.
+
+## Lỗi thường gặp
+
+- **Không có test nào** cho logic quan trọng như tính tiền.
+- **Test phụ thuộc nhau** hoặc thứ tự chạy.
+- **Test không có khẳng định**, luôn xanh nhưng vô dụng.
+- **Hình nón kem**: chỉ có test E2E và thủ công.
+- **Test kiểm tra cài đặt bên trong** thay vì hành vi, nên vỡ mỗi lần tái cấu trúc.
+- **Chạy test cục bộ mà không chạy trong CI**.
+
+## Tóm tắt
+
+- Test chứng minh bằng code rằng code đúng với các tình huống bạn nghĩ tới; nó cho phép thay đổi an toàn.
+- Ba loại chính: unit, integration, E2E; kim tự tháp khuyên nhiều test nhanh ở đáy và ít test chậm ở đỉnh.
+- Test tốt: nhanh, độc lập, lặp lại được, tự báo kết quả; cấu trúc Arrange, Act, Assert.
+- TDD: đỏ, xanh, tái cấu trúc; viết test tái hiện lỗi trước khi sửa.
+- Độ phủ chỉ để tìm lỗ hổng, không phải mục tiêu.

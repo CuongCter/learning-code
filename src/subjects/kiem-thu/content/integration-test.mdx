@@ -1,0 +1,142 @@
+Unit test cho bạn biết từng bánh răng quay đúng. **Integration test** (kiểm thử tích hợp) cho bạn biết các bánh răng ăn khớp khi ráp lại. Rất nhiều lỗi thật không nằm trong từng hàm mà nằm ở **chỗ nối**: sai tên trường, sai kiểu dữ liệu, thứ tự gọi sai, truy vấn cơ sở dữ liệu sai.
+
+## Tích hợp là gì
+
+Test tích hợp chạy **nhiều thành phần thật cùng nhau** và giả rất ít (chỉ những thứ ở ngoài biên như cổng thanh toán của bên thứ ba). Một số dạng điển hình:
+
+| Dạng | Ví dụ |
+| --- | --- |
+| Component và logic con | Form đăng ký cùng hàm kiểm tra, cùng thành phần hiển thị lỗi |
+| API và cơ sở dữ liệu | `POST /ghi-chu` thật sự ghi vào bảng và đọc lại được |
+| Nhiều dịch vụ | Dịch vụ đặt hàng gọi dịch vụ kho |
+| Frontend và API giả (MSW) | Trang danh sách gọi `fetch` tới endpoint giả và hiển thị |
+
+Chúng chậm hơn unit test (giây thay vì mili giây) nhưng bắt được loại lỗi mà unit test không thấy.
+
+## Tích hợp ở frontend
+
+Với React, test tích hợp tốt nhất là **render cả một trang hoặc tính năng** với các component con thật, chỉ chặn mạng:
+
+```jsx
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import { TrangGhiChu } from "./TrangGhiChu";
+
+const ghiChu = [{ id: 1, tieuDe: "Học REST" }];
+const server = setupServer(
+  http.get("/api/ghi-chu", () => HttpResponse.json(ghiChu)),
+  http.post("/api/ghi-chu", async ({ request }) => {
+    const du = await request.json();
+    const moi = { id: 2, ...du };
+    ghiChu.push(moi);
+    return HttpResponse.json(moi, { status: 201 });
+  }),
+);
+
+beforeAll(() => server.listen());
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
+
+it("tải danh sách rồi thêm ghi chú mới", async () => {
+  const user = userEvent.setup();
+  render(<TrangGhiChu />);
+
+  expect(await screen.findByText("Học REST")).toBeInTheDocument();
+
+  await user.type(screen.getByLabelText("Tiêu đề"), "Học kiểm thử");
+  await user.click(screen.getByRole("button", { name: "Thêm" }));
+
+  expect(await screen.findByText("Học kiểm thử")).toBeInTheDocument();
+});
+
+it("báo lỗi khi máy chủ trả 500", async () => {
+  server.use(http.get("/api/ghi-chu", () => new HttpResponse(null, { status: 500 })));
+  render(<TrangGhiChu />);
+  expect(await screen.findByRole("alert")).toHaveTextContent(/không tải được/i);
+});
+```
+
+Bài test này đi qua form, trạng thái, lời gọi `fetch`, xử lý phản hồi và hiển thị. Nó bắt được lỗi như gửi sai tên trường (`tieude` thay vì `tieuDe`) mà unit test của từng phần không thấy.
+
+## Tích hợp ở backend
+
+Với API, kiểm thử tích hợp gọi HTTP thật vào ứng dụng và dùng cơ sở dữ liệu thật (thường là bản chạy trong container hoặc cơ sở dữ liệu thử nghiệm):
+
+```js
+import request from "supertest";
+import { app } from "./app";
+import { db } from "./db";
+
+beforeEach(async () => {
+  await db.query("DELETE FROM ghi_chu");          // mỗi test bắt đầu từ trạng thái sạch
+});
+
+it("tạo ghi chú và đọc lại", async () => {
+  const tao = await request(app)
+    .post("/ghi-chu")
+    .send({ tieuDe: "Học kiểm thử" })
+    .expect(201);
+
+  expect(tao.headers.location).toMatch(/\/ghi-chu\/\d+/);
+
+  const doc = await request(app).get(tao.headers.location).expect(200);
+  expect(doc.body.tieuDe).toBe("Học kiểm thử");
+});
+
+it("trả 422 khi thiếu tiêu đề", async () => {
+  const res = await request(app).post("/ghi-chu").send({}).expect(422);
+  expect(res.body.loi.chiTiet[0].truong).toBe("tieuDe");
+});
+```
+
+Một test như thế kiểm cả định tuyến, kiểm tra dữ liệu, truy vấn SQL, mã trạng thái và định dạng phản hồi.
+
+## Quản lý dữ liệu thử
+
+Đây là điểm khó nhất của test tích hợp:
+
+- **Mỗi test tự dựng dữ liệu của mình** và dọn dẹp (xoá bảng, hoặc bọc trong một giao dịch rồi rollback), để test độc lập.
+- Dùng **hàm dựng dữ liệu** (factory) thay vì sao chép nguyên khối dữ liệu:
+
+```js
+function taoNguoiDung(ghiDe = {}) {
+  return { ten: "Lan", email: "lan@example.com", vaiTro: "hocvien", ...ghiDe };
+}
+
+const quanTri = taoNguoiDung({ vaiTro: "quantri" });
+```
+
+- Dùng **cơ sở dữ liệu thật** (cùng loại với môi trường chạy) thay vì bản giả khác loại, vì khác biệt giữa SQLite và PostgreSQL đủ để che giấu lỗi. Docker (hoặc thư viện Testcontainers) cho phép bật cơ sở dữ liệu tạm cho mỗi lần chạy test.
+- Không dùng chung dữ liệu giữa các test, và không để test phụ thuộc thứ tự chạy.
+
+## Test hợp đồng (contract test)
+
+Khi frontend và backend do hai nhóm làm, mock của frontend và API thật có thể **lệch nhau** mà không ai hay. **Contract test** ghi lại "hợp đồng" (hình dạng request và response), rồi kiểm tra cả hai bên đều tuân thủ. Công cụ như Pact làm việc này; cách nhẹ hơn là dùng chung **đặc tả OpenAPI** để sinh kiểu dữ liệu và mock, và kiểm tra phản hồi thật có khớp đặc tả không.
+
+## Cân bằng giữa các tầng
+
+Một cách chia hợp lý cho một tính năng mới:
+
+1. **Unit test** cho logic phức tạp, hàm thuần khiết, các trường hợp biên.
+2. **Một vài integration test** cho đường chính và các lỗi quan trọng, đi qua các thành phần thật.
+3. **Rất ít E2E** cho luồng sống còn.
+
+Nếu một lỗi lọt qua mà bạn phải sửa, hãy viết test **ở tầng thấp nhất có thể bắt được lỗi đó**.
+
+## Lỗi thường gặp
+
+- **Test tích hợp dùng dữ liệu chung** nên test này làm hỏng test kia.
+- **Không dọn dữ liệu** giữa các test.
+- **Cơ sở dữ liệu thử khác loại cơ sở dữ liệu chạy thật**.
+- **Mock lệch API thật** vì không có contract test.
+- **Quá nhiều test tích hợp chậm** thay cho unit test, khiến vòng phản hồi lâu.
+- **Test chạy lúc được lúc không** (flaky) do phụ thuộc thời gian hoặc thứ tự; phải sửa tận gốc, không "chạy lại cho xanh".
+
+## Tóm tắt
+
+- Test tích hợp chạy nhiều thành phần thật cùng nhau, bắt lỗi ở chỗ nối mà unit test không thấy.
+- Frontend: render tính năng với component thật và chặn mạng bằng MSW; backend: gọi HTTP vào ứng dụng với cơ sở dữ liệu thật.
+- Mỗi test tự dựng và dọn dữ liệu; dùng factory; cơ sở dữ liệu thử cùng loại với thật.
+- Contract test ngăn mock và API thật lệch nhau; viết test ở tầng thấp nhất bắt được lỗi.

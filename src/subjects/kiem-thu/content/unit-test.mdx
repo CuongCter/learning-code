@@ -1,0 +1,192 @@
+Unit test là nền của kiểm thử: nhanh, rẻ, chỉ đích danh lỗi. Bài này dạy cách viết unit test với **Vitest** (Jest dùng gần như cùng cú pháp): cấu trúc, các khẳng định, trường hợp biên, và cách nghĩ ra những test đáng viết.
+
+## Cài đặt và chạy
+
+```bash
+npm install -D vitest
+```
+
+```json
+{
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  }
+}
+```
+
+Vitest tìm các file `*.test.js` hoặc `*.test.ts`. `vitest run` chạy một lần (cho CI), `vitest` chạy ở chế độ theo dõi, tự chạy lại khi bạn lưu file.
+
+## Cấu trúc một file test
+
+```js
+// gia.js
+export function tinhGiamGia(gia, phanTram) {
+  if (!Number.isFinite(gia) || gia < 0) throw new RangeError("Giá không hợp lệ");
+  if (phanTram < 0 || phanTram > 100) throw new RangeError("Phần trăm phải từ 0 đến 100");
+  return Math.round(gia * (100 - phanTram)) / 100;
+}
+```
+
+```js
+// gia.test.js
+import { describe, it, expect } from "vitest";
+import { tinhGiamGia } from "./gia";
+
+describe("tinhGiamGia", () => {
+  it("giảm 10% của 200 còn 180", () => {
+    expect(tinhGiamGia(200, 10)).toBe(180);
+  });
+
+  it("giảm 0% giữ nguyên giá", () => {
+    expect(tinhGiamGia(200, 0)).toBe(200);
+  });
+
+  it("từ chối phần trăm ngoài khoảng 0 đến 100", () => {
+    expect(() => tinhGiamGia(200, 101)).toThrow(RangeError);
+    expect(() => tinhGiamGia(200, -1)).toThrow("Phần trăm");
+  });
+});
+```
+
+- `describe` gom các test theo chủ đề; `it` (hay `test`) là một ca kiểm thử.
+- `expect(giaTri)` bắt đầu một khẳng định; phần sau (`toBe`...) là **matcher**.
+- Hàm cần gây lỗi phải bọc trong hàm mũi tên để `expect` bắt được.
+
+## Các matcher thường dùng
+
+```js
+expect(2 + 2).toBe(4);                          // so sánh bằng ===, dùng cho giá trị nguyên thuỷ
+expect({ a: 1, b: [2] }).toEqual({ a: 1, b: [2] }); // so sánh sâu theo nội dung
+expect(0.1 + 0.2).toBeCloseTo(0.3);             // số thực: dùng toBeCloseTo, không dùng toBe
+expect("Xin chào").toContain("chào");
+expect([1, 2, 3]).toHaveLength(3);
+expect([1, 2, 3]).toContain(2);
+expect(null).toBeNull();
+expect(undefined).toBeUndefined();
+expect(giaTri).toBeTruthy();
+expect(5).toBeGreaterThan(3);
+expect(() => hamLoi()).toThrow();
+expect("abc123").toMatch(/\d+/);
+expect(mang).not.toContain(9);                  // phủ định
+```
+
+Hay nhầm: `toBe` so sánh **tham chiếu** nên `expect({}).toBe({})` thất bại; đối tượng và mảng phải dùng `toEqual`.
+
+## Nghĩ ra các trường hợp kiểm thử
+
+Với mỗi hàm, tự hỏi theo danh sách này:
+
+1. **Đường chính** (happy path): đầu vào bình thường.
+2. **Biên**: giá trị tại ranh giới, như 0, 100, 101, mảng rỗng, một phần tử.
+3. **Không hợp lệ**: `null`, `undefined`, kiểu sai, số âm, chuỗi rỗng.
+4. **Đặc biệt**: Unicode, khoảng trắng đầu cuối, số rất lớn, thứ tự đảo.
+5. **Lỗi đã từng xảy ra**: mỗi lỗi sửa xong thêm một test.
+
+Ví dụ với hàm đếm từ:
+
+```js
+// tu.js
+export function demTu(chuoi) {
+  const s = chuoi.trim();
+  return s === "" ? 0 : s.split(/\s+/).length;
+}
+```
+
+```js
+// tu.test.js
+import { describe, it, expect } from "vitest";
+import { demTu } from "./tu";
+
+describe("demTu", () => {
+  it.each([
+    ["xin chào thế giới", 3],
+    ["  nhiều   khoảng   trắng  ", 3],
+    ["một", 1],
+    ["", 0],
+    ["   ", 0],
+    ["dòng một\ndòng hai", 4],
+  ])("đếm %j là %i từ", (dauVao, mongDoi) => {
+    expect(demTu(dauVao)).toBe(mongDoi);
+  });
+});
+```
+
+`it.each` chạy cùng một test với bảng dữ liệu: gọn và dễ thêm ca mới.
+
+## Kiểm thử hàm bất đồng bộ
+
+```js
+import { it, expect } from "vitest";
+
+it("tải thông tin người dùng", async () => {
+  const nguoi = await layNguoiDung(7);
+  expect(nguoi.ten).toBe("Lan");
+});
+
+it("báo lỗi khi không tồn tại", async () => {
+  await expect(layNguoiDung(-1)).rejects.toThrow("Không tìm thấy");
+});
+```
+
+Luôn `await` hoặc `return` Promise, nếu không test kết thúc trước khi khẳng định chạy và luôn xanh một cách giả tạo.
+
+## Chuẩn bị và dọn dẹp
+
+```js
+import { describe, it, expect, beforeEach } from "vitest";
+
+describe("GioHang", () => {
+  let gio;
+
+  beforeEach(() => {
+    gio = new GioHang();          // mỗi test có giỏ mới, độc lập
+  });
+
+  it("bắt đầu rỗng", () => {
+    expect(gio.tong()).toBe(0);
+  });
+
+  it("cộng dồn giá", () => {
+    gio.them({ ten: "Sách", gia: 100 });
+    gio.them({ ten: "Bút", gia: 20 });
+    expect(gio.tong()).toBe(120);
+  });
+});
+```
+
+Có thêm `afterEach`, `beforeAll`, `afterAll`. Giữ phần chuẩn bị ngắn; chuẩn bị quá nhiều làm test khó đọc.
+
+## Khi test hỏng
+
+Đọc kỹ thông báo: Vitest chỉ ra giá trị mong đợi và giá trị thật.
+
+```text
+AssertionError: expected 180.00000000000003 to be 180
+```
+
+Đây là dấu hiệu lỗi số thực; giải pháp là sửa code (làm tròn) hoặc dùng `toBeCloseTo`, chứ không sửa test cho khớp một cách mù quáng. Hỏi: test sai, hay code sai? Test thể hiện **hành vi mong muốn**; nếu hành vi mong muốn đúng, sửa code.
+
+## Nguyên tắc viết unit test dễ bảo trì
+
+- **Một test một ý** và đặt tên mô tả hành vi.
+- **Kiểm tra hành vi công khai**, không kiểm tra chi tiết bên trong; nhờ vậy tái cấu trúc không làm vỡ test.
+- **Không có logic trong test** (vòng lặp, `if`): test phải đơn giản đến mức hiển nhiên đúng.
+- **Dữ liệu thử nhỏ và dễ hiểu**, đặt ngay trong test để người đọc không phải tra nơi khác.
+- **Đừng sao chép công thức của code vào test**: dùng giá trị tính tay.
+
+## Lỗi thường gặp
+
+- **Dùng `toBe` cho đối tượng và mảng**.
+- **Quên `await`** khiến test luôn xanh.
+- **Test phụ thuộc nhau** qua biến dùng chung.
+- **Sửa test cho khớp code sai**.
+- **So sánh số thực bằng `toBe`**.
+- **Test quá nhiều thứ** nên khi đỏ không biết lỗi ở đâu.
+
+## Tóm tắt
+
+- Dùng `describe`, `it`, `expect` cùng các matcher; `toBe` cho giá trị nguyên thuỷ, `toEqual` cho cấu trúc, `toBeCloseTo` cho số thực.
+- Nghĩ trường hợp theo: đường chính, biên, không hợp lệ, đặc biệt, lỗi cũ; dùng `it.each` cho bảng dữ liệu.
+- Test bất đồng bộ phải `await`; dùng `beforeEach` để mỗi test độc lập.
+- Test hỏng thì hỏi test hay code sai; test hành vi công khai và giữ đơn giản.

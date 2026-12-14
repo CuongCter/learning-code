@@ -143,20 +143,6 @@ export const foundationOutlines = [
     ],
   }),
   outline({
-    id: "kiem-thu",
-    title: "Kiểm thử phần mềm",
-    description: "Viết test để sửa code mà không sợ hỏng: unit, integration và end-to-end.",
-    icon: "KT",
-    color: TEAL,
-    kind: "foundation",
-    level: 2,
-    usedFor: ["Mọi lộ trình"],
-    stages: [
-      ["Nền tảng", "Kim tự tháp kiểm thử", "Unit test", "Mock và stub"],
-      ["Mở rộng", "Integration test", "End-to-end", "Test trong CI"],
-    ],
-  }),
-  outline({
     id: "thiet-ke-he-thong",
     title: "Thiết kế hệ thống",
     description: "Chia hệ thống thành các phần, chọn cách lưu và mở rộng khi người dùng tăng.",

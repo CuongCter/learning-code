@@ -1,0 +1,171 @@
+Test end-to-end (E2E) điều khiển một **trình duyệt thật** đi qua ứng dụng đang chạy như một người dùng thật: mở trang, gõ, bấm, kiểm tra kết quả. Nó là lưới an toàn cuối cùng và đắt nhất, nên dùng có chọn lọc. Bài này dạy cách viết E2E bền với **Playwright**, cùng cách tránh các bẫy khiến bộ E2E hay chập chờn.
+
+## E2E để làm gì
+
+E2E trả lời câu hỏi mà các tầng dưới không trả lời được: "**cả hệ thống ghép lại có chạy không?**" Nó đi qua giao diện, mạng, máy chủ, cơ sở dữ liệu, xác thực, và cấu hình triển khai thật.
+
+Nên dùng E2E cho **vài luồng sống còn**:
+
+- Đăng ký, đăng nhập, đăng xuất.
+- Hành trình kiếm tiền: thêm vào giỏ, thanh toán.
+- Thao tác cốt lõi của sản phẩm (tạo và lưu một bài viết).
+
+Không nên dùng E2E để kiểm tra mọi trường hợp biên của một form; đó là việc của unit và integration test, nhanh hơn và rẻ hơn hàng chục lần.
+
+## Cài đặt Playwright
+
+```bash
+npm init playwright@latest
+```
+
+Lệnh này tạo `playwright.config.ts`, thư mục `tests/`, và tải các trình duyệt (Chromium, Firefox, WebKit). Cấu hình tối thiểu chạy cả ứng dụng trước khi test:
+
+```ts
+import { defineConfig } from "@playwright/test";
+
+export default defineConfig({
+  testDir: "./e2e",
+  use: { baseURL: "http://localhost:3000", trace: "on-first-retry" },
+  webServer: {
+    command: "npm run dev",
+    url: "http://localhost:3000",
+    reuseExistingServer: true,
+  },
+  retries: process.env.CI ? 1 : 0,
+});
+```
+
+## Test đầu tiên
+
+```ts
+import { test, expect } from "@playwright/test";
+
+test("người dùng thêm một việc cần làm", async ({ page }) => {
+  await page.goto("/");
+
+  await page.getByLabel("Việc cần làm").fill("Học Playwright");
+  await page.getByRole("button", { name: "Thêm việc" }).click();
+
+  await expect(page.getByText("Học Playwright")).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Còn 1 việc chưa xong.");
+});
+```
+
+Chạy: `npx playwright test`; xem trực quan: `npx playwright test --ui`; xem báo cáo: `npx playwright show-report`.
+
+Điểm mạnh của Playwright là **tự động chờ** (auto-wait): trước khi bấm, nó chờ phần tử xuất hiện, hiển thị, bật và ổn định. Các `expect` của nó cũng **thử lại** cho tới hết thời gian chờ. Bạn không cần viết `sleep`.
+
+## Tìm phần tử: ưu tiên theo người dùng
+
+Giống Testing Library, tìm theo thứ người dùng thấy:
+
+```ts
+page.getByRole("button", { name: "Đăng nhập" });   // ưu tiên số một
+page.getByLabel("Email");
+page.getByPlaceholder("Tìm bài học");
+page.getByText("Chào mừng");
+page.getByTestId("hoa-don");                        // cuối cùng, khi không có cách khác
+```
+
+Tránh bộ chọn CSS dài theo cấu trúc (`div > div:nth-child(3) > span`): vỡ ngay khi đổi giao diện.
+
+## Đăng nhập một lần, dùng lại
+
+Đăng nhập qua giao diện ở mỗi test vừa chậm vừa mong manh. Cách làm tốt: đăng nhập **một lần** rồi lưu trạng thái xác thực để các test dùng lại.
+
+```ts
+// e2e/dang-nhap.setup.ts
+import { test as setup, expect } from "@playwright/test";
+
+setup("đăng nhập", async ({ page }) => {
+  await page.goto("/dang-nhap");
+  await page.getByLabel("Email").fill(process.env.E2E_EMAIL!);
+  await page.getByLabel("Mật khẩu").fill(process.env.E2E_PASSWORD!);
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await expect(page.getByRole("heading", { name: "Bảng điều khiển" })).toBeVisible();
+  await page.context().storageState({ path: "e2e/.auth/nguoi-dung.json" });
+});
+```
+
+Tài khoản thử và mật khẩu lấy từ **biến môi trường** (xem bài biến môi trường), không viết vào code, và dùng tài khoản dành riêng cho test trên môi trường thử nghiệm, không bao giờ dùng tài khoản thật.
+
+## Kiểm tra nhiều trình duyệt và thiết bị
+
+```ts
+projects: [
+  { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+  { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+  { name: "webkit", use: { ...devices["Desktop Safari"] } },
+  { name: "dien-thoai", use: { ...devices["Pixel 7"] } },
+],
+```
+
+Chạy cùng một bộ test trên nhiều trình duyệt và kích thước màn hình bắt được lỗi riêng từng trình duyệt hay lỗi giao diện đáp ứng.
+
+## Công cụ gỡ lỗi
+
+Khi E2E hỏng, bạn cần biết "người dùng thấy gì":
+
+- **Trace viewer**: ghi lại từng bước kèm ảnh chụp, mạng, console; cực kỳ hữu ích khi hỏng trên CI.
+- **Ảnh chụp và video** khi thất bại (`screenshot: "only-on-failure"`).
+- `npx playwright test --debug` chạy từng bước.
+- `npx playwright codegen http://localhost:3000` ghi lại thao tác của bạn thành code test để làm điểm khởi đầu (rồi sửa lại cho gọn và dùng bộ chọn tốt).
+
+## Test chập chờn (flaky)
+
+Test lúc xanh lúc đỏ khi không đổi gì là **kẻ thù lớn nhất** của E2E, vì làm đội ngũ mất niềm tin và bắt đầu bỏ qua cả khi đỏ thật.
+
+Nguyên nhân thường gặp và cách xử lý:
+
+| Nguyên nhân | Cách khắc phục |
+| --- | --- |
+| Chờ cố định (`waitForTimeout(2000)`) | Dùng khẳng định tự thử lại, chờ điều kiện cụ thể |
+| Phụ thuộc dữ liệu từ test khác | Mỗi test tự tạo dữ liệu, đặt tên duy nhất |
+| Phụ thuộc dịch vụ ngoài chậm hoặc lỗi | Chặn bằng `page.route` hoặc dùng môi trường thử riêng |
+| Hoạt ảnh hoặc tải lười | Chờ phần tử ổn định; tắt hoạt ảnh trong cấu hình thử |
+| Phụ thuộc thời gian thực | Giả đồng hồ (`page.clock`) |
+| Bộ chọn mong manh | Dùng vai trò và nhãn thay vì CSS |
+
+Chặn một API ngoài để kiểm tra giao diện lúc lỗi:
+
+```ts
+await page.route("**/api/ghi-chu", (route) =>
+  route.fulfill({ status: 500, contentType: "application/json", body: "{}" }),
+);
+await page.goto("/ghi-chu");
+await expect(page.getByRole("alert")).toContainText("Không tải được");
+```
+
+Chính sách tốt: một test chập chờn phải được **sửa hoặc cách ly** ngay, không để mặc.
+
+## Khả năng tiếp cận trong E2E
+
+Có thể thêm kiểm tra tự động cơ bản với `@axe-core/playwright`:
+
+```ts
+import AxeBuilder from "@axe-core/playwright";
+
+test("trang chủ không có vi phạm tiếp cận nghiêm trọng", async ({ page }) => {
+  await page.goto("/");
+  const kq = await new AxeBuilder({ page }).analyze();
+  expect(kq.violations).toEqual([]);
+});
+```
+
+Công cụ tự động chỉ bắt được một phần các vấn đề; vẫn cần thử bằng bàn phím và trình đọc màn hình.
+
+## Lỗi thường gặp
+
+- **Quá nhiều test E2E** thay cho unit test: bộ test chậm và mong manh.
+- **Dùng `waitForTimeout`** thay vì chờ điều kiện.
+- **Test phụ thuộc nhau** hoặc dùng chung dữ liệu.
+- **Bộ chọn dựa vào cấu trúc CSS**.
+- **Mật khẩu thật viết thẳng vào code test**.
+- **Bỏ qua test chập chờn**.
+
+## Tóm tắt
+
+- E2E điều khiển trình duyệt thật đi qua cả hệ thống; chỉ dùng cho vài luồng sống còn vì chậm và đắt.
+- Playwright tự chờ và các khẳng định tự thử lại; tìm phần tử theo vai trò, nhãn, chữ.
+- Đăng nhập một lần rồi lưu trạng thái; thông tin tài khoản lấy từ biến môi trường.
+- Dùng trace, ảnh chụp, `codegen` để gỡ lỗi; xử lý test chập chờn ngay.

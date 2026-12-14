@@ -1,0 +1,169 @@
+Code thật hiếm khi đứng một mình: nó gọi mạng, đọc đồng hồ, gửi email, truy cập cơ sở dữ liệu. Những thứ đó chậm, không ổn định hoặc có tác dụng phụ, nên khi kiểm thử ta **thay chúng bằng bản giả** có thể điều khiển được. Bài này nói về các loại bản giả, cách dùng chúng với Vitest, và khi nào không nên dùng.
+
+## Vì sao cần bản giả
+
+Hàm sau khó kiểm thử vì phụ thuộc cả đồng hồ lẫn mạng:
+
+```js
+export async function chaoBuoiSang(layNguoi) {
+  const gio = new Date().getHours();
+  const nguoi = await layNguoi();
+  return (gio < 12 ? "Chào buổi sáng, " : "Xin chào, ") + nguoi.ten;
+}
+```
+
+Kết quả thay đổi theo giờ chạy test, và `layNguoi` có thể gọi mạng thật. Bản giả giúp test **ổn định, nhanh và an toàn**.
+
+## Các loại bản giả
+
+Thuật ngữ nhóm "test double" (diễn viên đóng thế):
+
+| Loại | Việc làm | Ví dụ |
+| --- | --- | --- |
+| **Dummy** | Chỉ để điền tham số, không bao giờ được dùng | `null`, đối tượng rỗng |
+| **Stub** | Trả về dữ liệu cố định đã định sẵn | API giả luôn trả `{ ten: "Lan" }` |
+| **Mock** | Stub kèm khả năng **ghi lại và kiểm tra cuộc gọi** | "đã được gọi một lần với id 7" |
+| **Spy** | Bọc hàm thật, vẫn chạy nó nhưng theo dõi cuộc gọi | Theo dõi `console.log` |
+| **Fake** | Bản cài đặt chạy được nhưng đơn giản | Cơ sở dữ liệu lưu trong bộ nhớ |
+
+Trong đời thường, người ta hay gọi chung tất cả là "mock"; điều quan trọng là hiểu mục đích: **stub** để điều khiển đầu vào, **mock và spy** để kiểm tra tương tác.
+
+## Hàm giả với Vitest
+
+```js
+import { it, expect, vi } from "vitest";
+
+it("gọi hàm lấy người một lần", async () => {
+  const layNguoi = vi.fn().mockResolvedValue({ ten: "Lan" });   // stub bất đồng bộ
+  const kq = await chaoBuoiSang(layNguoi);
+
+  expect(layNguoi).toHaveBeenCalledTimes(1);
+  expect(kq).toContain("Lan");
+});
+
+it("chuyển lỗi lên trên", async () => {
+  const layNguoi = vi.fn().mockRejectedValue(new Error("mất mạng"));
+  await expect(chaoBuoiSang(layNguoi)).rejects.toThrow("mất mạng");
+});
+```
+
+Các công cụ chính:
+
+```js
+const f = vi.fn();                       // hàm giả trống
+f.mockReturnValue(42);                   // luôn trả 42
+f.mockReturnValueOnce(1).mockReturnValueOnce(2);   // lần 1 trả 1, lần 2 trả 2
+f.mockImplementation((a, b) => a + b);   // tự định nghĩa hành vi
+
+expect(f).toHaveBeenCalled();
+expect(f).toHaveBeenCalledWith(1, 2);
+expect(f).toHaveBeenCalledTimes(3);
+f.mock.calls;                            // danh sách đối số của từng lần gọi
+vi.clearAllMocks();                      // xoá lịch sử cuộc gọi
+```
+
+## Giả đồng hồ
+
+Test phụ thuộc thời gian cần **điều khiển đồng hồ** thay vì chờ thật:
+
+```js
+import { it, expect, vi, beforeEach, afterEach } from "vitest";
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+it("chào buổi sáng khi trước 12 giờ", async () => {
+  vi.setSystemTime(new Date("2026-03-14T08:00:00"));
+  const kq = await chaoBuoiSang(async () => ({ ten: "Lan" }));
+  expect(kq).toBe("Chào buổi sáng, Lan");
+});
+
+it("debounce chỉ gọi một lần sau khi ngừng gõ", () => {
+  const ham = vi.fn();
+  const tre = debounce(ham, 300);
+
+  tre(); tre(); tre();
+  vi.advanceTimersByTime(299);
+  expect(ham).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(ham).toHaveBeenCalledTimes(1);
+});
+```
+
+Test chờ 300 ms chạy tức thì. Tương tự nên giả **số ngẫu nhiên** (`vi.spyOn(Math, "random").mockReturnValue(0.5)`) và `crypto.randomUUID`.
+
+## Giả mạng
+
+Với frontend, cách thực tế nhất là chặn ở tầng mạng. Hai hướng:
+
+```js
+// 1. Giả fetch trực tiếp
+vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+  ok: true,
+  json: async () => [{ id: 1, ten: "JavaScript" }],
+}));
+
+// 2. Dùng MSW: chặn request thật và trả phản hồi giả, code ứng dụng không phải sửa
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+
+const server = setupServer(
+  http.get("/api/mon", () => HttpResponse.json([{ id: 1, ten: "JavaScript" }])),
+);
+beforeAll(() => server.listen());
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
+
+it("hiện lỗi khi server trả 500", async () => {
+  server.use(http.get("/api/mon", () => new HttpResponse(null, { status: 500 })));
+  // ...render và khẳng định thông báo lỗi
+});
+```
+
+MSW tốt vì code ứng dụng vẫn gọi `fetch` thật, bạn kiểm cả trường hợp lỗi (500, 404, chậm) bằng cách đổi phản hồi.
+
+## Giả module
+
+Thay hẳn một module phụ thuộc:
+
+```js
+import { vi, it, expect } from "vitest";
+import { guiEmail } from "./email";
+import { dangKy } from "./dangKy";
+
+vi.mock("./email", () => ({ guiEmail: vi.fn().mockResolvedValue(true) }));
+
+it("gửi email chào sau khi đăng ký", async () => {
+  await dangKy({ ten: "Lan", email: "lan@example.com" });
+  expect(guiEmail).toHaveBeenCalledWith("lan@example.com", expect.stringContaining("Chào mừng"));
+});
+```
+
+Cách này mạnh nhưng gắn test với **cấu trúc import** của code, nên dễ vỡ. Thiết kế tốt hơn là **tiêm phụ thuộc** (dependency injection): truyền thứ cần dùng vào như tham số, như `chaoBuoiSang(layNguoi)` ở đầu bài, để khỏi phải giả module.
+
+## Khi nào KHÔNG nên giả
+
+Lạm dụng mock là bẫy phổ biến:
+
+- **Giả quá nhiều** nên test chỉ kiểm tra rằng các mock gọi nhau đúng như bạn đã viết; test xanh mà ứng dụng thật hỏng.
+- **Test kiểm tra tương tác chi tiết** (`toHaveBeenCalledTimes(3)`) vỡ mỗi lần tái cấu trúc dù hành vi không đổi.
+- **Giả thứ bạn sở hữu và nhanh**: một hàm tính toán thuần túy không cần giả; gọi thẳng nó.
+
+Quy tắc: **chỉ giả ở ranh giới của hệ thống** (mạng, thời gian, ngẫu nhiên, hệ thống file, dịch vụ ngoài) và ưu tiên kiểm tra **kết quả quan sát được** hơn là "ai gọi ai".
+
+Cũng phải nhớ rằng mock có thể **lệch khỏi thực tế**: nếu API thật đổi định dạng mà mock không đổi, test vẫn xanh. Hãy bổ sung một ít test tích hợp (bài tiếp theo) và E2E với hệ thống thật.
+
+## Lỗi thường gặp
+
+- **Quên khôi phục** đồng hồ giả hoặc mock sau test, làm test khác lệch (`useRealTimers`, `vi.restoreAllMocks`).
+- **Giả fetch nhưng quên trường `ok`** nên code kiểm tra `res.ok` hiểu thành lỗi.
+- **Mock lan sang test khác** vì không reset.
+- **Kiểm tra số lần gọi** thay vì kết quả.
+- **Mock lệch thực tế** không ai biết.
+
+## Tóm tắt
+
+- Giả các phụ thuộc không ổn định hoặc chậm để test nhanh, lặp lại được: stub trả dữ liệu cố định, mock và spy kiểm tra cuộc gọi, fake là bản cài đặt đơn giản.
+- Dùng `vi.fn`, `mockResolvedValue`, `vi.useFakeTimers`, MSW để chặn mạng.
+- Tiêm phụ thuộc giúp khỏi phải giả module.
+- Chỉ giả ở ranh giới hệ thống; đừng kiểm tra tương tác chi tiết và cẩn thận mock lệch thực tế.

@@ -1,0 +1,144 @@
+Test chỉ có giá trị khi được **chạy đều đặn**. Test nằm trên máy một người, chạy khi nhớ, thì sớm muộn sẽ hỏng mà không ai hay. **CI** (Continuous Integration, tích hợp liên tục) chạy test **tự động trên mỗi thay đổi**, nên mọi pull request đều được kiểm tra trước khi gộp. Bài cuối này nối kiểm thử với quy trình làm việc nhóm.
+
+## CI là gì
+
+Mỗi khi ai đó đẩy code hoặc mở pull request, một máy chủ CI tự động:
+
+1. Lấy code về một môi trường sạch.
+2. Cài thư viện.
+3. Chạy kiểm tra: định dạng, lint, kiểm tra kiểu, test, build.
+4. Báo kết quả ngay trên pull request: dấu tích xanh hoặc dấu X đỏ.
+
+Nhờ vậy lỗi được phát hiện **trong vài phút** sau khi tạo ra, khi người viết còn nhớ ngữ cảnh, và `main` luôn ở trạng thái chạy được. Công cụ phổ biến: GitHub Actions, GitLab CI, CircleCI, Jenkins.
+
+## Một workflow GitHub Actions
+
+File `.github/workflows/ci.yml`:
+
+```yaml
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  kiem-tra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
+```
+
+Giải thích nhanh:
+
+- `on` quy định khi nào chạy: mỗi pull request và mỗi lần đẩy lên `main`.
+- `actions/checkout` lấy code; `setup-node` cài Node và **lưu đệm** thư viện để lần sau nhanh.
+- `npm ci` cài đúng phiên bản theo `package-lock.json`, **tái lập được** (khác `npm install` có thể đổi khoá).
+- Mỗi bước `run` là một lệnh; lệnh nào thoát mã khác 0 thì cả job đỏ.
+
+Thứ tự hợp lý: các bước **nhanh và rẻ trước** (lint, kiểu) để thất bại sớm; test; build; và cuối cùng E2E (chậm nhất).
+
+## Chạy E2E trong CI
+
+```yaml
+  e2e:
+    runs-on: ubuntu-latest
+    needs: kiem-tra
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+        env:
+          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: bao-cao-playwright
+          path: playwright-report/
+```
+
+- `needs: kiem-tra` chỉ chạy E2E khi các bước trước đã xanh.
+- Thông tin nhạy cảm lấy từ **secrets** của kho (Settings, Secrets), không bao giờ viết trong file workflow.
+- `upload-artifact` khi thất bại lưu báo cáo và trace để bạn tải về xem lỗi.
+
+## Bảo vệ nhánh: biến CI thành cửa chắn
+
+CI chỉ có tác dụng nếu **không gộp được khi đỏ**. Trong cài đặt GitHub, bật quy tắc bảo vệ nhánh `main`:
+
+- Bắt buộc qua pull request.
+- Bắt buộc các **kiểm tra trạng thái** (job `kiem-tra`, `e2e`) phải đạt.
+- Bắt buộc ít nhất một người chấp thuận.
+- Không cho đẩy thẳng và (tuỳ chọn) không cho bỏ qua cả quản trị viên.
+
+Từ lúc đó, "xanh" mới có ý nghĩa: code vào `main` đã qua toàn bộ cửa kiểm tra.
+
+## Làm cho CI nhanh
+
+CI chậm thì người ta tìm cách né nó. Mục tiêu: kết quả chính trong **dưới 10 phút**.
+
+- **Lưu đệm** thư viện và kết quả build.
+- **Chạy song song**: tách lint, test, build thành các job riêng chạy cùng lúc; chia nhỏ bộ test (`--shard` của Playwright, Vitest).
+- **Chỉ chạy phần liên quan** khi dự án lớn (chỉ test gói bị thay đổi).
+- **Giữ test nhanh**: loại bỏ chờ cố định, giả thứ chậm.
+- **Huỷ lần chạy cũ** khi có đẩy mới lên cùng nhánh (`concurrency`).
+
+## Báo cáo độ phủ và chất lượng
+
+```bash
+npx vitest run --coverage
+```
+
+Có thể xuất báo cáo độ phủ và đăng lên pull request (Codecov, hoặc bình luận tự động). Dùng nó để **thấy xu hướng** và những vùng chưa có test, chứ đặt ngưỡng cứng quá cao dễ sinh test vô nghĩa. Một quy tắc hợp lý hơn: **code mới phải có test**, và độ phủ không được tụt đáng kể.
+
+Các kiểm tra khác nên có trong CI: quét lỗ hổng thư viện (`npm audit`, Dependabot), kiểm tra bí mật bị commit, kiểm tra định dạng, kiểm tra khả năng tiếp cận, và kích thước bundle.
+
+## Xử lý khi CI đỏ
+
+1. **Đọc log** từ dòng lỗi đầu tiên, không phải dòng cuối.
+2. **Tái hiện cục bộ** bằng đúng lệnh CI đã chạy (`npm ci && npm test`).
+3. Nếu chỉ đỏ trên CI: kiểm tra khác biệt môi trường (phiên bản Node, hệ điều hành, múi giờ, biến môi trường, dữ liệu thiếu).
+4. **Sửa gốc rễ.** Không "chạy lại cho xanh" một test chập chờn, cũng không tắt test cho qua.
+5. Nếu `main` đỏ thì ưu tiên sửa hoặc hoàn tác (`git revert`) ngay, vì nó chặn cả nhóm.
+
+## Văn hoá chất lượng
+
+Công cụ chỉ là một nửa; nửa còn lại là thói quen nhóm:
+
+- **Mỗi lỗi sửa xong có một test** để không tái phát.
+- **Mỗi tính năng mới có test** đi kèm trong cùng pull request.
+- **Test hỏng là việc khẩn cấp**, không phải phiền toái.
+- Review pull request cả **phần test**: có kiểm tra điều quan trọng không, có trường hợp biên không.
+- **Đo và cải thiện** thời gian chạy CI và tỷ lệ test chập chờn.
+
+## Lỗi thường gặp
+
+- **Không bật bảo vệ nhánh** nên CI đỏ vẫn gộp được.
+- **CI chậm hàng chục phút** khiến mọi người né.
+- **Dùng `npm install` thay `npm ci`** gây khác biệt giữa máy bạn và CI.
+- **Viết bí mật thẳng trong file workflow**.
+- **Bỏ qua hoặc tắt test chập chờn** thay vì sửa.
+- **Chỉ chạy test trên máy cá nhân**.
+
+## Tóm tắt
+
+- CI chạy tự động lint, kiểm tra kiểu, test, build trên mỗi pull request và mỗi lần đẩy lên `main`.
+- Workflow GitHub Actions: checkout, cài Node với cache, `npm ci`, rồi các lệnh kiểm tra; E2E chạy sau và lưu báo cáo khi hỏng.
+- Bảo vệ nhánh `main` biến CI thành cửa chắn bắt buộc; bí mật dùng `secrets`.
+- Giữ CI nhanh bằng cache, chạy song song, test nhanh; khi đỏ thì đọc log, tái hiện cục bộ, sửa gốc rễ.
+- Mỗi lỗi và mỗi tính năng đều đi kèm test.

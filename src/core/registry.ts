@@ -2,6 +2,7 @@ import type { CareerPath, SubjectKind, SubjectManifest } from "./types.ts";
 import { typescript } from "../subjects/typescript/manifest.ts";
 import { javascript } from "../subjects/javascript/manifest.ts";
 import { react } from "../subjects/react/manifest.ts";
+import { kiemThu } from "../subjects/kiem-thu/manifest.ts";
 import { apiRest } from "../subjects/api-rest/manifest.ts";
 import { mangHttp } from "../subjects/mang-http/manifest.ts";
 import { terminal } from "../subjects/terminal/manifest.ts";
@@ -22,6 +23,7 @@ const subjects: SubjectManifest[] = [
   webCoBan,
   javascript,
   react,
+  kiemThu,
   apiRest,
   mangHttp,
   terminal,
