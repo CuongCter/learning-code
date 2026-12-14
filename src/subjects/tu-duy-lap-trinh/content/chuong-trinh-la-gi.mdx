@@ -1,0 +1,110 @@
+Lập trình là viết ra **chỉ dẫn cho máy tính làm theo**. Trước khi học cú pháp của bất kỳ ngôn ngữ nào, bạn cần hiểu máy tính thực sự làm gì với chỉ dẫn đó, vì mô hình này giống nhau ở mọi ngôn ngữ từ JavaScript đến Python, C++ hay Java.
+
+## Máy tính rất nhanh nhưng rất "ngây thơ"
+
+Máy tính làm đúng và chính xác điều bạn nói, không hơn không kém. Nó không đoán ý, không tự hiểu "ý bạn là gì". Hãy thử hình dung bạn nhờ một người máy pha cốc trà:
+
+1. Đun nước.
+2. Cho trà vào cốc.
+3. Rót nước vào cốc.
+
+Nếu bạn quên bước "lấy cốc ra", người máy sẽ rót nước thẳng xuống bàn. Máy tính cũng vậy: **thứ tự, đầy đủ và chính xác** của từng bước là tất cả. Một chuỗi các bước rõ ràng, hữu hạn, dẫn tới kết quả mong muốn gọi là **thuật toán** (algorithm). Công thức nấu ăn là một thuật toán quen thuộc.
+
+## Chương trình là gì
+
+**Chương trình** là một thuật toán được viết bằng một ngôn ngữ mà máy tính thực thi được. Mọi chương trình, dù là trò chơi, trang web hay ứng dụng ngân hàng, đều làm bốn việc cơ bản:
+
+- **Nhận đầu vào** (input): từ bàn phím, chuột, file, mạng, cảm biến.
+- **Lưu trữ và xử lý dữ liệu** trong bộ nhớ.
+- **Đưa ra kết quả** (output): hiện lên màn hình, ghi file, gửi qua mạng.
+- **Ra quyết định và lặp lại**: nếu điều kiện này thì làm A, ngược lại làm B; làm đi làm lại cho tới khi xong.
+
+Ví dụ một máy tính tiền đơn giản:
+
+```js
+const giaSach = 50000;
+const soLuong = 3;
+const tongTien = giaSach * soLuong;       // xử lý
+console.log("Tổng tiền: " + tongTien);    // đầu ra
+```
+
+Chương trình này không có đầu vào từ người dùng, chỉ tính toán và in ra `Tổng tiền: 150000`.
+
+## Ngôn ngữ lập trình
+
+CPU của máy tính chỉ hiểu **mã máy**: dãy số 0 và 1. Con người không viết trực tiếp thứ đó, nên có các ngôn ngữ lập trình ở mức cao hơn gần với ngôn ngữ tự nhiên, rồi một công cụ dịch sang mã máy:
+
+| Cách chạy | Cách hoạt động | Ví dụ |
+| --- | --- | --- |
+| **Biên dịch** (compile) | Dịch toàn bộ chương trình ra mã máy trước, rồi chạy | C, C++, Rust, Go |
+| **Thông dịch** (interpret) | Một chương trình khác đọc và thực hiện từng dòng lúc chạy | Python, JavaScript (có thêm biên dịch tức thời) |
+| **Lai** | Biên dịch ra mã trung gian, rồi máy ảo chạy | Java, C# |
+
+Ngôn ngữ khác nhau ở cú pháp và thế mạnh, nhưng **tư duy cốt lõi** (biến, điều kiện, vòng lặp, hàm) thì chung. Học tốt tư duy này, đổi ngôn ngữ chỉ còn là học từ vựng mới.
+
+## Một chương trình chạy thế nào
+
+Máy tính thực thi chương trình **từ trên xuống dưới, lần lượt từng câu lệnh**, trừ khi có chỉ dẫn rẽ nhánh hoặc lặp:
+
+```js
+console.log("Bước 1");
+console.log("Bước 2");
+console.log("Bước 3");
+```
+
+Luôn in ra theo đúng thứ tự `Bước 1`, `Bước 2`, `Bước 3`. Đổi thứ tự dòng thì kết quả đổi theo. Đây là điều quan trọng nhất cần nhớ khi **đọc code**: hãy tự đóng vai máy tính và đi qua từng dòng.
+
+## Tập "chạy tay" chương trình
+
+Kỹ năng quan trọng nhất của người mới là **chạy tay**: lấy giấy bút, ghi giá trị các biến sau mỗi dòng.
+
+```js
+let a = 5;
+let b = 3;
+let c = a + b;
+a = c * 2;
+console.log(a, b, c);
+```
+
+| Sau dòng | a | b | c |
+| --- | --- | --- | --- |
+| `let a = 5` | 5 | | |
+| `let b = 3` | 5 | 3 | |
+| `let c = a + b` | 5 | 3 | 8 |
+| `a = c * 2` | 16 | 3 | 8 |
+
+Kết quả in ra là `16 3 8`. Bảng này gọi là **bảng theo dõi** (trace table) và là công cụ gỡ lỗi mạnh nhất trước khi bạn biết dùng trình gỡ lỗi.
+
+## Chương trình có lỗi
+
+Chương trình hiếm khi đúng ngay lần đầu. Có ba loại lỗi:
+
+1. **Lỗi cú pháp**: viết sai quy tắc ngôn ngữ (thiếu ngoặc, gõ sai từ khoá). Chương trình **không chạy được**, và máy báo ngay.
+2. **Lỗi khi chạy** (runtime): cú pháp đúng nhưng gặp tình huống không thể thực hiện, như chia cho 0 hay đọc file không có. Chương trình **dừng giữa chừng**.
+3. **Lỗi logic**: chạy êm, không báo gì, nhưng **kết quả sai**, như tính tổng mà cộng nhầm. Khó nhất vì máy không hề phàn nàn.
+
+Chấp nhận rằng lỗi là chuyện bình thường. Lập trình viên giỏi không phải người ít mắc lỗi mà là người **tìm và sửa lỗi nhanh**.
+
+## Ví dụ thuật toán hằng ngày
+
+Tìm tên một người trong danh bạ giấy xếp theo thứ tự chữ cái:
+
+1. Mở sách ở giữa.
+2. Nếu tên cần tìm đứng **trước** trang đang mở, tìm tiếp nửa đầu; nếu **sau**, tìm nửa sau.
+3. Lặp lại với nửa vừa chọn cho tới khi thấy.
+
+Đó chính là thuật toán **tìm kiếm nhị phân**, mà bạn có thể đã dùng mà không biết. Lập trình là biến cách nghĩ rõ ràng đó thành chỉ dẫn máy tính làm được.
+
+## Lỗi thường gặp của người mới
+
+- **Học thuộc cú pháp mà không hiểu logic.** Hãy luôn hỏi "máy tính đang làm gì ở dòng này?".
+- **Sợ lỗi** và không đọc thông báo lỗi. Thông báo lỗi là bạn đồng hành.
+- **Gõ nhiều mà ít chạy thử.** Viết ít, chạy ngay, thấy kết quả.
+- **Chép code mà không chạy tay** để hiểu.
+
+## Tóm tắt
+
+- Chương trình là thuật toán viết bằng ngôn ngữ máy tính thực thi được: nhận đầu vào, xử lý, đưa đầu ra, rẽ nhánh và lặp.
+- Máy tính làm đúng và chính xác từng bước, từ trên xuống dưới, nên thứ tự và độ đầy đủ rất quan trọng.
+- Ngôn ngữ khác nhau về cú pháp nhưng chung tư duy; được biên dịch hoặc thông dịch ra mã máy.
+- Dùng bảng theo dõi để chạy tay chương trình; có ba loại lỗi: cú pháp, lúc chạy, logic.

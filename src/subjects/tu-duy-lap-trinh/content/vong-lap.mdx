@@ -1,0 +1,212 @@
+Nếu phải in lời chào cho 1.000 người, bạn không viết `console.log` một nghìn lần. Bạn bảo máy tính: "làm việc này 1.000 lần". Đó là **vòng lặp**: cấu trúc cho phép chạy lại một khối lệnh nhiều lần. Sức mạnh thật của máy tính nằm ở đây, vì nó lặp lại không biết mệt và không sai chính tả.
+
+## Vì sao cần vòng lặp
+
+Không dùng vòng lặp thì code vừa dài vừa cứng nhắc:
+
+```js
+console.log("Lần 1");
+console.log("Lần 2");
+console.log("Lần 3");
+// ... còn 997 dòng nữa?
+```
+
+Với vòng lặp, độ dài code không phụ thuộc số lần lặp:
+
+```js
+for (let i = 1; i <= 1000; i++) {
+  console.log("Lần " + i);
+}
+```
+
+## Vòng lặp for
+
+`for` dùng khi **biết trước số lần lặp**. Ba phần trong ngoặc:
+
+```js
+for (let i = 0; i < 5; i++) {
+  console.log(i);
+}
+// in 0 1 2 3 4
+```
+
+1. **Khởi tạo** `let i = 0`: chạy một lần trước khi bắt đầu.
+2. **Điều kiện** `i < 5`: kiểm tra **trước mỗi vòng**; sai thì dừng.
+3. **Bước nhảy** `i++`: chạy **sau mỗi vòng**.
+
+Chạy tay bằng bảng theo dõi:
+
+| Vòng | i lúc kiểm tra | Điều kiện | Hành động |
+| --- | --- | --- | --- |
+| 1 | 0 | đúng | in 0, i thành 1 |
+| 2 | 1 | đúng | in 1, i thành 2 |
+| ... | ... | ... | ... |
+| 5 | 4 | đúng | in 4, i thành 5 |
+| 6 | 5 | **sai** | thoát vòng lặp |
+
+Lưu ý lập trình viên thường **đếm từ 0**, nên `i < 5` lặp đúng 5 lần (0, 1, 2, 3, 4). Dùng `i <= 5` sẽ thành 6 lần, một lỗi "lệch một" kinh điển.
+
+## Vòng lặp while
+
+`while` dùng khi **không biết trước số lần**, chỉ biết điều kiện dừng:
+
+```js
+let tien = 1000;
+let nam = 0;
+
+while (tien < 2000) {
+  tien = tien * 1.07;     // lãi 7% mỗi năm
+  nam++;
+}
+console.log("Mất " + nam + " năm để tiền nhân đôi");   // 11 năm
+```
+
+Cấu trúc: `while (điều kiện) { khối lệnh }`. Kiểm tra điều kiện **trước** mỗi vòng; nếu ngay từ đầu đã sai thì khối lệnh không chạy lần nào. Biến thể `do...while` chạy khối lệnh **ít nhất một lần** rồi mới kiểm tra điều kiện.
+
+### Cẩn thận vòng lặp vô hạn
+
+Nếu điều kiện không bao giờ sai, chương trình chạy mãi và treo máy:
+
+```js
+let i = 0;
+while (i < 10) {
+  console.log(i);
+  // quên i++ → i luôn là 0, điều kiện luôn đúng
+}
+```
+
+Mỗi vòng lặp cần có thứ làm điều kiện **tiến dần tới sai**. Khi viết `while`, hãy tự hỏi: "cái gì làm vòng lặp này kết thúc?".
+
+## Vòng lặp duyệt danh sách
+
+Dữ liệu thường là một **danh sách** (mảng). Duyệt qua từng phần tử:
+
+```js
+const diem = [7, 9, 5, 8];
+
+for (const d of diem) {
+  console.log("Điểm: " + d);
+}
+
+// Khi cần cả vị trí
+for (let i = 0; i < diem.length; i++) {
+  console.log("Phần tử thứ " + i + " là " + diem[i]);
+}
+```
+
+`for...of` gọn và ít lỗi lệch một hơn vì không phải tự quản lý chỉ số. Dùng nó mặc định, chỉ chuyển sang `for` đếm khi cần chỉ số.
+
+## Các mẫu vòng lặp quen thuộc
+
+Phần lớn bài toán lặp rơi vào vài mẫu. Học thuộc các mẫu này là học được một nửa thuật toán.
+
+**1. Tích luỹ (cộng dồn):**
+
+```js
+let tong = 0;
+for (const d of [7, 9, 5, 8]) {
+  tong += d;
+}
+console.log(tong);   // 29
+```
+
+**2. Đếm các phần tử thoả điều kiện:**
+
+```js
+let soDat = 0;
+for (const d of [7, 9, 3, 8, 4]) {
+  if (d >= 5) soDat++;
+}
+console.log(soDat);   // 3
+```
+
+**3. Tìm lớn nhất:**
+
+```js
+const ds = [4, 17, 9, 23, 6];
+let lonNhat = ds[0];                 // bắt đầu bằng phần tử đầu
+for (const x of ds) {
+  if (x > lonNhat) lonNhat = x;
+}
+console.log(lonNhat);                // 23
+```
+
+**4. Tìm kiếm (có hay không):**
+
+```js
+function coPhanTu(ds, can) {
+  for (const x of ds) {
+    if (x === can) return true;      // thấy là trả về luôn
+  }
+  return false;                      // duyệt hết mà không thấy
+}
+```
+
+**5. Lọc và biến đổi, tạo danh sách mới:**
+
+```js
+const gia = [100, 250, 80, 400];
+const giaDat = [];
+for (const g of gia) {
+  if (g > 90) giaDat.push(g * 2);
+}
+console.log(giaDat);   // [200, 500, 800]
+```
+
+## break và continue
+
+- `break`: **thoát hẳn** vòng lặp ngay lập tức.
+- `continue`: **bỏ qua** phần còn lại của vòng hiện tại, nhảy sang vòng kế.
+
+```js
+for (let i = 1; i <= 10; i++) {
+  if (i % 2 === 0) continue;   // bỏ số chẵn
+  if (i > 7) break;            // dừng khi vượt 7
+  console.log(i);              // 1 3 5 7
+}
+```
+
+## Vòng lặp lồng nhau
+
+Một vòng lặp bên trong vòng lặp khác. Vòng ngoài chạy một lần thì vòng trong chạy **trọn vẹn**:
+
+```js
+for (let hang = 1; hang <= 3; hang++) {
+  let dong = "";
+  for (let cot = 1; cot <= 4; cot++) {
+    dong += hang * cot + " ";
+  }
+  console.log(dong);
+}
+// 1 2 3 4
+// 2 4 6 8
+// 3 6 9 12
+```
+
+Số lần chạy của khối trong cùng là 3 nhân 4, tức 12 lần. Hai vòng lồng nhau, mỗi vòng n lần, cho n nhân n lần: dữ liệu lớn thì chậm dần rất nhanh. Đây là mầm của khái niệm **độ phức tạp** mà bạn sẽ gặp ở môn cấu trúc dữ liệu.
+
+## Chọn vòng lặp nào
+
+| Tình huống | Chọn |
+| --- | --- |
+| Biết số lần lặp, đếm từ a đến b | `for` |
+| Duyệt từng phần tử một danh sách | `for...of` |
+| Lặp tới khi một điều kiện xảy ra | `while` |
+| Cần chạy ít nhất một lần | `do...while` |
+
+## Lỗi thường gặp
+
+- **Lệch một**: dùng `<=` thay `<` (hoặc ngược lại) với chỉ số bắt đầu từ 0.
+- **Vòng lặp vô hạn**: quên cập nhật biến điều kiện.
+- **Quên khởi tạo biến tích luỹ** (`let tong;` thay vì `let tong = 0`).
+- **Khởi tạo biến tích luỹ bên trong vòng lặp**, nên bị reset mỗi vòng.
+- **Sửa danh sách đang duyệt** (xoá phần tử khi lặp) gây bỏ sót phần tử.
+- **Lồng vòng lặp không cần thiết** làm chương trình chậm.
+
+## Tóm tắt
+
+- Vòng lặp chạy lại khối lệnh nhiều lần: `for` khi biết số lần, `while` khi chỉ biết điều kiện dừng, `for...of` để duyệt danh sách.
+- Mỗi vòng lặp cần thứ đưa điều kiện về sai, nếu không sẽ lặp vô hạn.
+- Các mẫu cốt lõi: tích luỹ, đếm, tìm lớn nhất, tìm kiếm, lọc và biến đổi.
+- `break` thoát vòng lặp, `continue` bỏ qua vòng hiện tại; vòng lặp lồng nhau nhân số lần chạy.
+- Đếm từ 0 và chú ý `<` với `<=` để tránh lỗi lệch một.

@@ -1,0 +1,185 @@
+Trước khi gõ code, bạn cần một cách **ghi lại ý tưởng** mà không bị cú pháp làm xao nhãng. Mã giả và biểu đồ luồng là hai công cụ làm điều đó: một bằng chữ, một bằng hình. Chúng giúp bạn nghĩ rõ, trao đổi với người khác và phát hiện lỗi thiết kế khi sửa còn rẻ.
+
+## Mã giả (pseudocode)
+
+**Mã giả** là cách mô tả thuật toán bằng ngôn ngữ gần tự nhiên nhưng có cấu trúc giống code: có điều kiện, vòng lặp, biến. Không có cú pháp chuẩn; mục tiêu là **rõ ràng** với người đọc.
+
+Bài toán: tìm số lớn nhất trong danh sách.
+
+```text
+NHẬN danh sách ds
+ĐẶT lonNhat bằng phần tử đầu của ds
+VỚI MỖI phần tử x trong ds:
+    NẾU x lớn hơn lonNhat THÌ
+        ĐẶT lonNhat bằng x
+TRẢ VỀ lonNhat
+```
+
+Dịch sang JavaScript gần như từng dòng một:
+
+```js
+function timLonNhat(ds) {
+  let lonNhat = ds[0];
+  for (const x of ds) {
+    if (x > lonNhat) lonNhat = x;
+  }
+  return lonNhat;
+}
+```
+
+Điều đáng giá: bạn nghĩ về **thuật toán** trước và về **cú pháp** sau. Chuyển sang Python hay Java, mã giả vẫn không đổi.
+
+## Viết mã giả tốt
+
+- **Một dòng một hành động**, bằng động từ rõ ràng (ĐẶT, TĂNG, TRẢ VỀ, TÍNH).
+- **Thụt lề** để thể hiện khối lồng nhau.
+- Dùng cùng một bộ từ khoá: NẾU...THÌ...NGƯỢC LẠI, VỚI MỖI, KHI...LẶP.
+- **Đủ chi tiết để dịch sang code** mà không phải đoán, nhưng đừng sa vào cú pháp.
+- Đặt tên biến có nghĩa như khi viết code thật.
+
+Ví dụ khó hơn: rút tiền ở máy ATM.
+
+```text
+NHẬN soTienRut
+NẾU soTienRut không phải bội của 50.000 THÌ
+    BÁO "Số tiền phải là bội của 50.000" và DỪNG
+NẾU soTienRut lớn hơn soDuTaiKhoan THÌ
+    BÁO "Số dư không đủ" và DỪNG
+NẾU soTienRut lớn hơn tienTrongMay THÌ
+    BÁO "Máy không đủ tiền" và DỪNG
+TRỪ soTienRut khỏi soDuTaiKhoan
+TRỪ soTienRut khỏi tienTrongMay
+NHẢ tiền, IN biên lai
+```
+
+Viết ra như vậy, bạn thấy ngay nhiều quy tắc và thứ tự kiểm tra, trước khi viết dòng code nào.
+
+## Biểu đồ luồng (flowchart)
+
+**Biểu đồ luồng** vẽ thuật toán bằng hình: mỗi bước là một khối, mũi tên chỉ thứ tự đi. Các ký hiệu chuẩn:
+
+| Hình | Ý nghĩa |
+| --- | --- |
+| Bầu dục | Bắt đầu hoặc kết thúc |
+| Chữ nhật | Một bước xử lý (tính, gán) |
+| Hình thoi | Quyết định, có hai nhánh Đúng và Sai |
+| Hình bình hành | Nhập hoặc xuất dữ liệu |
+| Mũi tên | Hướng đi của luồng |
+
+Biểu đồ cho "kiểm tra số chẵn lẻ" có thể viết bằng chữ dạng Mermaid (nhiều công cụ và trang tài liệu hiển thị được):
+
+```text
+flowchart TD
+    A([Bắt đầu]) --> B[/Nhập n/]
+    B --> C{n chia 2 dư 0?}
+    C -- Đúng --> D[/In: chẵn/]
+    C -- Sai --> E[/In: lẻ/]
+    D --> F([Kết thúc])
+    E --> F
+```
+
+Vòng lặp trong biểu đồ luồng là một **mũi tên quay ngược** về trước hình thoi điều kiện:
+
+```text
+flowchart TD
+    A([Bắt đầu]) --> B[tong = 0, i = 1]
+    B --> C{i <= n?}
+    C -- Đúng --> D[tong = tong + i]
+    D --> E[i = i + 1]
+    E --> C
+    C -- Sai --> F[/In tong/]
+    F --> G([Kết thúc])
+```
+
+Hình dạng này cho thấy rõ **đường đi** của chương trình: bao nhiêu nhánh, nhánh nào quay lại. Biểu đồ luồng đặc biệt hợp để giải thích quy trình cho người không lập trình (khách hàng, đồng nghiệp kinh doanh) và để lên kế hoạch cho logic có nhiều rẽ nhánh.
+
+## Khi nào dùng cái nào
+
+| | Mã giả | Biểu đồ luồng |
+| --- | --- | --- |
+| Mạnh ở | Thuật toán có vòng lặp, chi tiết tính toán | Quy trình nhiều nhánh, giao tiếp với người ngoài ngành |
+| Tốc độ viết | Nhanh, sửa dễ | Chậm hơn, cần công cụ |
+| Mở rộng | Tốt với thuật toán dài | Rối khi quá lớn |
+| Chuyển sang code | Gần như trực tiếp | Cần dịch hình sang cấu trúc |
+
+Không cần bắt buộc cả hai. Quy tắc thực dụng: **bài nhỏ chỉ cần ghi chú vài dòng; bài có logic rẽ nhánh phức tạp thì vẽ; bài có thuật toán thì viết mã giả.**
+
+## Các cách phác thảo khác
+
+Lập trình viên còn dùng:
+
+- **Ghi chú trong code (comment)** liệt kê các bước trước, rồi điền code dưới mỗi dòng:
+
+```js
+function xuLyDonHang(don) {
+  // 1. Kiểm tra đơn hợp lệ
+  // 2. Tính tổng tiền và thuế
+  // 3. Trừ kho
+  // 4. Lưu đơn vào cơ sở dữ liệu
+  // 5. Gửi email xác nhận
+}
+```
+
+Sau đó mỗi dòng ghi chú thành một lời gọi hàm. Đây là cách làm rất phổ biến: **viết khung trước, điền chi tiết sau**.
+
+- **Bảng quyết định** cho logic nhiều điều kiện kết hợp:
+
+| Có thẻ thành viên | Đơn từ 500k | Giảm giá |
+| --- | --- | --- |
+| Có | Có | 15% |
+| Có | Không | 5% |
+| Không | Có | 10% |
+| Không | Không | 0% |
+
+Bảng này lộ ngay nếu bạn quên một tổ hợp, điều mà nhiều `if` lồng nhau dễ che giấu.
+
+- **Sơ đồ khối và sơ đồ trạng thái**, hợp với các hệ thống lớn hơn.
+
+## Từ mã giả đến code: ví dụ trọn vẹn
+
+Bài toán: tìm số lần xuất hiện của mỗi từ trong một câu.
+
+Mã giả:
+
+```text
+TÁCH câu thành danh sách các từ (cắt theo dấu cách, đổi sang chữ thường)
+TẠO bảng đếm rỗng
+VỚI MỖI từ trong danh sách:
+    NẾU từ đã có trong bảng THÌ TĂNG số đếm của nó thêm 1
+    NGƯỢC LẠI ĐẶT số đếm của nó bằng 1
+TRẢ VỀ bảng đếm
+```
+
+Code:
+
+```js
+function demTu(cau) {
+  const tu = cau.toLowerCase().split(" ");
+  const dem = {};
+  for (const t of tu) {
+    if (dem[t] !== undefined) dem[t]++;
+    else dem[t] = 1;
+  }
+  return dem;
+}
+
+console.log(demTu("mot hai mot ba hai mot"));   // { mot: 3, hai: 2, ba: 1 }
+```
+
+Mỗi dòng mã giả tương ứng một dòng code: dịch thuận lợi vì ý tưởng đã rõ.
+
+## Lỗi thường gặp
+
+- **Bỏ qua phác thảo** với bài phức tạp rồi sa lầy giữa chừng.
+- **Mã giả quá chi tiết** thành code viết lại bằng tiếng Việt, mất ý nghĩa.
+- **Mã giả quá mơ hồ** ("xử lý dữ liệu") không dịch được.
+- **Biểu đồ luồng quá lớn**, hàng chục khối; hãy tách thành nhiều biểu đồ nhỏ.
+- **Quên nhánh Sai** của hình thoi quyết định.
+- **Không cập nhật phác thảo** khi thay đổi cách làm.
+
+## Tóm tắt
+
+- Mã giả mô tả thuật toán bằng chữ có cấu trúc, tách ý tưởng khỏi cú pháp; một dòng một hành động, thụt lề theo khối.
+- Biểu đồ luồng dùng hình (bầu dục, chữ nhật, hình thoi, mũi tên); vòng lặp là mũi tên quay lại.
+- Chọn công cụ theo bài: mã giả cho thuật toán, biểu đồ cho quy trình nhiều nhánh, bảng quyết định cho tổ hợp điều kiện.
+- Viết khung bằng comment rồi điền code là cách làm thực tế; mã giả tốt dịch gần như từng dòng sang code.

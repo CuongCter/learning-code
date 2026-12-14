@@ -1,0 +1,138 @@
+Kỹ năng khác biệt lớn nhất giữa người mới và người có kinh nghiệm không phải viết code nhanh, mà là **gỡ lỗi** (debug) có phương pháp. Người mới thấy lỗi là thất bại; người có kinh nghiệm thấy lỗi là một câu đố có đầu mối. Bài này cho bạn quy trình để giải câu đố đó.
+
+## Đọc thông báo lỗi
+
+Hầu hết người mới liếc qua thông báo lỗi rồi bỏ đi, trong khi nó chứa gần như toàn bộ đáp án:
+
+```text
+TypeError: Cannot read properties of undefined (reading 'ten')
+    at inChao (chao.js:3:22)
+    at main (chao.js:8:3)
+```
+
+Cách đọc:
+
+1. **Loại lỗi và thông điệp** (dòng đầu): `TypeError`, "không đọc được thuộc tính `ten` của `undefined`". Nghĩa là bạn đang truy cập `.ten` trên một giá trị không tồn tại.
+2. **Dấu vết ngăn xếp** (stack trace): danh sách các hàm đang chạy khi lỗi xảy ra, **dòng trên cùng là nơi lỗi bắt nguồn**: `chao.js` dòng 3, cột 22.
+3. Mở đúng dòng đó và hỏi: "biến nào ở đây có thể là `undefined`?".
+
+Các loại lỗi thường gặp khi mới học:
+
+| Lỗi | Nghĩa thường là |
+| --- | --- |
+| `SyntaxError` | Thiếu ngoặc, dấu phẩy, nháy; viết sai cú pháp |
+| `ReferenceError` | Dùng biến chưa khai báo hoặc gõ sai tên |
+| `TypeError` | Dùng giá trị sai kiểu (gọi thứ không phải hàm, đọc từ `undefined`) |
+| `RangeError` | Giá trị ngoài khoảng cho phép (đệ quy quá sâu) |
+
+## Quy trình gỡ lỗi
+
+Đừng đoán mò và sửa lung tung. Làm theo khoa học:
+
+1. **Tái hiện lỗi.** Tìm cách làm lỗi xảy ra **ổn định**. Lỗi không tái hiện được thì không sửa được.
+2. **Thu hẹp phạm vi.** Chia đôi: lỗi nằm ở nửa đầu hay nửa sau chương trình? Ở dữ liệu vào hay ở phép tính?
+3. **Đặt giả thuyết** về nguyên nhân dựa trên bằng chứng.
+4. **Kiểm chứng giả thuyết** bằng cách in giá trị, dùng trình gỡ lỗi, hay thử thay đổi nhỏ.
+5. **Sửa** đúng nguyên nhân gốc, không chỉ che triệu chứng.
+6. **Kiểm tra lại** lỗi đã hết và không sinh lỗi mới; thêm test nếu có thể.
+
+## In giá trị để quan sát
+
+Cách đơn giản nhất: in ra giá trị tại các điểm nghi ngờ.
+
+```js
+function tinhTrungBinh(ds) {
+  let tong = 0;
+  for (const x of ds) {
+    tong = tong + x;
+    console.log("x =", x, "tong =", tong);     // quan sát từng bước
+  }
+  return tong / ds.length;
+}
+
+console.log(tinhTrungBinh([4, 6, "8"]));
+```
+
+Kết quả in ra cho thấy `tong` biến thành `"108"` ở bước cuối: vì phần tử `"8"` là **chuỗi** nên phép `+` nối chuỗi thay vì cộng số. Chỉ nhìn code khó thấy, in ra là thấy ngay. Hãy in cả **kiểu** khi nghi ngờ: `console.log(typeof x, x)`.
+
+## Trình gỡ lỗi (debugger)
+
+Trình gỡ lỗi cho bạn **dừng chương trình** tại một dòng và xem toàn bộ biến:
+
+- **Điểm dừng** (breakpoint): bấm vào lề trái của dòng; chương trình dừng khi chạy tới đó.
+- **Step over**: chạy dòng hiện tại, sang dòng kế tiếp.
+- **Step into**: đi vào bên trong hàm được gọi.
+- **Step out**: chạy hết hàm hiện tại.
+- **Watch** và **Locals**: theo dõi giá trị biến thay đổi theo từng bước.
+
+Trình duyệt (tab Sources của DevTools) và VS Code đều có sẵn. Với code JavaScript bạn cũng có thể chèn lệnh `debugger;` để buộc dừng.
+
+## Phương pháp con vịt cao su
+
+Giải thích code cho một **con vịt cao su** (hay bất kỳ ai, kể cả không biết lập trình) từng dòng một: "dòng này lấy phần tử thứ nhất, rồi...". Việc nói thành lời buộc bạn phát hiện chỗ mình **giả định** mà không kiểm tra. Nhiều lỗi tự lộ ra trước khi bạn kết thúc câu.
+
+## Các lỗi logic kinh điển
+
+Người mới hay gặp vài mẫu lỗi lặp lại:
+
+**Lỗi lệch một (off-by-one):** vòng lặp chạy thừa hay thiếu một lần.
+
+```js
+const ds = ["a", "b", "c"];
+for (let i = 0; i <= ds.length; i++) {      // sai: i = 3 vượt quá
+  console.log(ds[i]);                       // in thêm "undefined"
+}
+// đúng: i < ds.length
+```
+
+**Quên khởi tạo hoặc khởi tạo sai:**
+
+```js
+let tong;                      // undefined
+tong += 5;                     // NaN
+// đúng: let tong = 0;
+```
+
+**Gán thay vì so sánh:** `if (x = 5)` gán 5 cho x rồi luôn đúng; phải viết `if (x === 5)`.
+
+**Sai điều kiện biên:** chương trình đúng với đầu vào thường nhưng hỏng với danh sách rỗng, số 0, số âm, chuỗi rỗng.
+
+**Thay đổi dữ liệu khi đang duyệt nó**, hoặc quên rằng hai biến cùng trỏ vào một mảng.
+
+## Đọc code của người khác (và của chính bạn)
+
+Đọc code là kỹ năng song hành với gỡ lỗi:
+
+- Bắt đầu từ **chỗ chương trình bắt đầu chạy** (hàm `main`, file vào) và đi theo luồng.
+- Đọc **tên hàm và tên biến** trước, rồi tới chi tiết; tên tốt là tài liệu.
+- Chạy tay một ví dụ nhỏ với bảng theo dõi.
+- Thêm `console.log` hoặc đặt breakpoint để **kiểm chứng** điều bạn nghĩ.
+- Đừng tin comment tuyệt đối; code là sự thật, comment có thể lỗi thời.
+
+## Tìm trợ giúp đúng cách
+
+Khi kẹt lâu (quy tắc: khoảng 20 đến 30 phút không tiến triển), hãy hỏi, nhưng hỏi tốt:
+
+1. **Tóm tắt** bạn đang cố làm gì.
+2. **Điều bạn mong đợi** và **điều thực sự xảy ra**.
+3. **Thông báo lỗi nguyên văn** (sao chép, không chụp mô tả).
+4. **Ví dụ tối thiểu** tái hiện được (cắt hết phần không liên quan).
+5. **Điều bạn đã thử**.
+
+Việc cố gắng viết ra một câu hỏi tốt thường tự giải quyết được một nửa vấn đề. Khi dùng công cụ AI cũng vậy: đưa đủ ngữ cảnh, và **hiểu** lời giải thay vì chép.
+
+## Lỗi thường gặp khi gỡ lỗi
+
+- **Sửa ngẫu nhiên** hy vọng hết lỗi mà không hiểu nguyên nhân.
+- **Đổi nhiều thứ cùng lúc**, không biết thay đổi nào có tác dụng.
+- **Không đọc thông báo lỗi** hoặc đọc dòng cuối thay vì dòng đầu.
+- **Tin rằng lỗi nằm ở trình biên dịch hay thư viện** trước khi loại trừ code của mình.
+- **Che triệu chứng** (bọc `try...catch` nuốt lỗi) thay vì sửa gốc rễ.
+
+## Tóm tắt
+
+- Thông báo lỗi chứa loại lỗi, thông điệp và vị trí (stack trace); đọc nó trước tiên.
+- Quy trình: tái hiện, thu hẹp, đặt giả thuyết, kiểm chứng, sửa gốc, kiểm tra lại.
+- In giá trị và dùng trình gỡ lỗi (breakpoint, step) để quan sát thay vì đoán; giải thích cho con vịt cao su.
+- Mẫu lỗi hay gặp: lệch một, quên khởi tạo, `=` thay `===`, điều kiện biên.
+- Khi hỏi giúp: nêu mục tiêu, kỳ vọng và thực tế, lỗi nguyên văn, ví dụ tối thiểu và điều đã thử.

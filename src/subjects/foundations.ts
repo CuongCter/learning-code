@@ -2,25 +2,9 @@ import { outline } from "./outline.ts";
 
 const SLATE = "#475569";
 const BROWN = "#6b4f2a";
-const TEAL = "#0f766e";
 
 /** Kiến thức nền: học để hiểu bài của các môn khác, không gắn với một ngôn ngữ. */
 export const foundationOutlines = [
-  outline({
-    id: "tu-duy-lap-trinh",
-    title: "Tư duy lập trình",
-    description: "Biến, điều kiện, vòng lặp, hàm và cách chia nhỏ một bài toán. Học một lần, dùng cho mọi ngôn ngữ.",
-    icon: "TD",
-    color: TEAL,
-    kind: "foundation",
-    level: 1,
-    usedFor: ["Mọi lộ trình"],
-    stages: [
-      ["Máy tính làm việc thế nào", "Chương trình là gì", "Dữ liệu và bộ nhớ", "Đọc và sửa lỗi"],
-      ["Cấu trúc điều khiển", "Biến và phép gán", "Rẽ nhánh", "Lặp", "Hàm"],
-      ["Giải bài toán", "Chia nhỏ vấn đề", "Mã giả và biểu đồ luồng", "Kiểm tra bằng ví dụ"],
-    ],
-  }),
   outline({
     id: "csdl",
     title: "Cơ sở dữ liệu",

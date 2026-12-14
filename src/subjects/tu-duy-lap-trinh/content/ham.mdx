@@ -1,0 +1,204 @@
+Khi chương trình lớn dần, bạn cần cách gói một đoạn code thành **một khối có tên** để gọi lại bất cứ lúc nào, như một công thức nấu ăn: viết một lần, dùng nhiều lần. Khối đó gọi là **hàm** (function). Hàm là công cụ quan trọng nhất để kiểm soát độ phức tạp của chương trình.
+
+## Hàm giống cái máy
+
+Hãy hình dung hàm như một chiếc máy ép nước: bạn **đưa vào** trái cây (đầu vào), máy làm việc bên trong, rồi **trả ra** ly nước ép (đầu ra). Bạn không cần biết máy hoạt động ra sao, chỉ cần biết nó làm gì.
+
+```js
+function binhPhuong(x) {      // định nghĩa hàm tên "binhPhuong", nhận vào x
+  return x * x;               // trả ra kết quả
+}
+
+console.log(binhPhuong(5));   // 25: gọi hàm với đầu vào 5
+console.log(binhPhuong(12));  // 144
+```
+
+Các khái niệm:
+
+- **Tham số** (parameter): biến mà hàm khai báo để nhận đầu vào (`x`).
+- **Đối số** (argument): giá trị thực tế khi gọi hàm (`5`, `12`).
+- **Giá trị trả về** (`return`): kết quả hàm đưa ra; dòng `return` cũng **kết thúc hàm ngay**.
+- **Gọi hàm** (call): chạy hàm bằng cách viết tên kèm ngoặc.
+
+## Vì sao dùng hàm
+
+1. **Tránh lặp code (DRY: Don't Repeat Yourself).** Cùng đoạn code ở nhiều nơi, sửa lỗi phải sửa mọi nơi.
+2. **Đặt tên cho ý nghĩa.** `tinhThue(luong)` dễ hiểu hơn năm dòng phép tính.
+3. **Chia để trị.** Chương trình lớn gồm nhiều hàm nhỏ, mỗi hàm làm một việc.
+4. **Dễ kiểm tra.** Hàm nhỏ với đầu vào và đầu ra rõ ràng thì test dễ.
+5. **Tái sử dụng** giữa các chương trình.
+
+So sánh:
+
+```js
+// Lặp code
+const gia1 = 100000 * 0.9;
+const gia2 = 250000 * 0.9;
+const gia3 = 80000 * 0.9;
+
+// Dùng hàm
+function giamGia10(gia) {
+  return gia * 0.9;
+}
+const g1 = giamGia10(100000);
+const g2 = giamGia10(250000);
+const g3 = giamGia10(80000);
+```
+
+Khi chính sách đổi thành giảm 15%, bạn chỉ sửa **một chỗ**.
+
+## Hàm không trả về gì
+
+Có hàm chỉ **làm một việc** (in ra, ghi file) chứ không trả giá trị:
+
+```js
+function chao(ten) {
+  console.log("Xin chào " + ten);
+}
+
+chao("Lan");              // in ra, nhưng hàm trả về undefined
+const kq = chao("Minh");  // kq là undefined
+```
+
+Phân biệt rõ: **in ra màn hình** (`console.log`) khác với **trả về giá trị** (`return`). Muốn dùng kết quả cho phép tính tiếp, phải `return`, đừng chỉ in.
+
+```js
+function congSai(a, b) {
+  console.log(a + b);     // chỉ in, không trả về
+}
+function congDung(a, b) {
+  return a + b;
+}
+const x = congSai(2, 3) * 10;   // NaN: undefined * 10
+const y = congDung(2, 3) * 10;  // 50
+```
+
+## Nhiều tham số và giá trị mặc định
+
+```js
+function tinhTienHang(donGia, soLuong, giamGia = 0) {
+  return donGia * soLuong * (1 - giamGia);
+}
+
+console.log(tinhTienHang(50000, 3));         // 150000: giamGia mặc định 0
+console.log(tinhTienHang(50000, 3, 0.1));    // 135000
+```
+
+Thứ tự đối số phải khớp thứ tự tham số. Tham số có giá trị mặc định đặt ở cuối.
+
+## Phạm vi: biến bên trong hàm
+
+Biến khai báo **bên trong** hàm chỉ tồn tại trong hàm đó (biến cục bộ). Mỗi lần gọi là một "phòng" riêng, không đụng nhau:
+
+```js
+function dem() {
+  let n = 0;        // biến cục bộ, tạo mới mỗi lần gọi
+  n++;
+  return n;
+}
+console.log(dem());   // 1
+console.log(dem());   // 1: không nhớ lần trước
+
+// console.log(n);    // lỗi: n không tồn tại ngoài hàm
+```
+
+Điều này tốt: hàm không vô tình làm hỏng biến của chỗ khác. Hàm có thể **đọc** biến bên ngoài, nhưng nên hạn chế; truyền qua tham số sẽ rõ ràng và dễ kiểm tra hơn.
+
+## Hàm tinh khiết
+
+Hàm lý tưởng là **hàm tinh khiết** (pure function): cùng đầu vào luôn cho cùng đầu ra và **không gây tác dụng phụ** (không sửa biến bên ngoài, không in, không ghi file):
+
+```js
+// Có tác dụng phụ, khó đoán
+let tong = 0;
+function themVaoTong(x) {
+  tong += x;          // sửa biến bên ngoài
+}
+
+// Tinh khiết, dễ hiểu và test
+function cong(a, b) {
+  return a + b;
+}
+```
+
+Không cần mọi hàm đều tinh khiết (chương trình phải có tác dụng ra thế giới), nhưng **tách phần tính toán tinh khiết khỏi phần ghi nhập xuất** làm code dễ kiểm tra hơn nhiều.
+
+## Hàm gọi hàm
+
+Hàm lớn được dựng từ hàm nhỏ:
+
+```js
+function tinhTongTien(donGia, soLuong) {
+  return donGia * soLuong;
+}
+
+function tinhThue(tien) {
+  return tien * 0.1;
+}
+
+function tinhHoaDon(donGia, soLuong) {
+  const tien = tinhTongTien(donGia, soLuong);
+  const thue = tinhThue(tien);
+  return tien + thue;
+}
+
+console.log(tinhHoaDon(50000, 3));   // 165000
+```
+
+Đọc `tinhHoaDon` như đọc một câu: tính tiền, tính thuế, cộng lại. Không cần đọc chi tiết bên trong từng bước.
+
+## Đệ quy: hàm gọi chính nó
+
+Một hàm có thể tự gọi lại chính nó để giải bài toán bằng cách quy về bài toán nhỏ hơn. Cần hai thành phần: **trường hợp cơ sở** (điểm dừng) và **bước đệ quy**:
+
+```js
+function giaiThua(n) {
+  if (n <= 1) return 1;            // trường hợp cơ sở
+  return n * giaiThua(n - 1);      // quy về bài toán nhỏ hơn
+}
+console.log(giaiThua(5));   // 120 = 5 × 4 × 3 × 2 × 1
+```
+
+Thiếu trường hợp cơ sở, hàm gọi mãi tới khi tràn bộ nhớ (lỗi `RangeError: Maximum call stack size exceeded`). Đệ quy rất hợp với cấu trúc dạng cây và là chủ đề lớn ở các môn sau; ở mức này, bạn cần hiểu nguyên lý.
+
+## Đặt tên và thiết kế hàm tốt
+
+- **Tên là động từ** nói rõ việc làm: `tinhThue`, `laSoChan`, `timLonNhat`.
+- **Một hàm một việc.** Nếu mô tả hàm cần chữ "và", cân nhắc tách ra.
+- **Ngắn gọn**: thường dưới khoảng 20 dòng; dài hơn nên tách.
+- **Ít tham số**: nhiều hơn ba hoặc bốn thì cân nhắc gom thành đối tượng.
+- **Trả về nhất quán**: luôn cùng kiểu, không lúc số lúc chuỗi.
+- Hàm trả về `true` hoặc `false` đặt tên như câu hỏi: `laSoNguyenTo`, `coQuyen`.
+
+## Hàm mũi tên
+
+JavaScript có cú pháp gọn cho hàm nhỏ, hay dùng với danh sách:
+
+```js
+const nhan2 = (x) => x * 2;
+console.log(nhan2(6));            // 12
+
+const diem = [7, 9, 5];
+console.log(diem.map((d) => d + 1));         // [8, 10, 6]
+console.log(diem.filter((d) => d >= 7));     // [7, 9]
+```
+
+Hàm có thể được truyền như một giá trị cho hàm khác: nền của lập trình hàm.
+
+## Lỗi thường gặp
+
+- **Quên `return`** nên nhận `undefined`.
+- **Nhầm in ra với trả về**.
+- **Sửa biến toàn cục từ trong hàm** gây khó kiểm soát.
+- **Hàm làm quá nhiều việc**, dài hàng trăm dòng.
+- **Gọi hàm mà thiếu hoặc sai thứ tự đối số**.
+- **Đệ quy không có trường hợp cơ sở**.
+- **Code sau `return` không bao giờ chạy**.
+
+## Tóm tắt
+
+- Hàm gói code thành khối có tên, nhận tham số, trả giá trị bằng `return`; dùng để tránh lặp, đặt tên cho ý nghĩa và chia nhỏ chương trình.
+- Phân biệt in ra màn hình với trả về giá trị; biến bên trong hàm là cục bộ.
+- Ưu tiên hàm tinh khiết (cùng vào thì cùng ra, không tác dụng phụ), tách tính toán khỏi nhập xuất.
+- Hàm lớn dựng từ hàm nhỏ; đệ quy cần trường hợp cơ sở.
+- Tên là động từ, một hàm một việc, ít tham số.

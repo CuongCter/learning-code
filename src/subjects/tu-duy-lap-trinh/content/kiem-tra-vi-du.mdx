@@ -1,0 +1,141 @@
+Viết xong code, bạn làm sao biết nó đúng? "Chạy thử một lần thấy ra kết quả" là chưa đủ: chương trình đúng với một ví dụ vẫn có thể sai với ví dụ khác. Bài cuối của chặng nền tảng này dạy cách **kiểm tra bằng ví dụ** một cách có hệ thống: chọn đúng ví dụ, dự đoán kết quả trước, và biến chúng thành bài kiểm tra tự động.
+
+## Đúng là gì
+
+Một chương trình **đúng** khi cho kết quả mong đợi với **mọi** đầu vào hợp lệ. Bạn không thể thử mọi đầu vào, nên phải chọn một tập ví dụ nhỏ **đại diện** thật tốt. Edsger Dijkstra từng nói: kiểm thử chỉ chứng minh được sự có mặt của lỗi, không chứng minh được sự vắng mặt của lỗi. Vì thế chọn ví dụ khéo quan trọng hơn chọn nhiều ví dụ.
+
+## Dự đoán trước, chạy sau
+
+Quy tắc vàng: **viết kết quả mong đợi trước khi chạy code**. Nếu chạy xong mới nhìn kết quả rồi nghĩ "chắc đúng", não sẽ dễ dãi chấp nhận mọi thứ.
+
+Ví dụ hàm `tinhTrungBinh(ds)`. Trước khi chạy, tự tính bằng tay:
+
+| Đầu vào | Mong đợi |
+| --- | --- |
+| `[2, 4, 6]` | `4` |
+| `[10]` | `10` |
+| `[]` | ? (cần quyết định) |
+
+Dòng cuối cho thấy ví dụ giúp bạn **phát hiện câu hỏi thiết kế**: danh sách rỗng thì trung bình là bao nhiêu, `0`, `NaN`, hay lỗi? Quyết định điều đó bây giờ, không phải khi người dùng báo lỗi.
+
+## Chọn ví dụ: bốn nhóm
+
+Một tập ví dụ tốt thường chứa:
+
+**1. Trường hợp bình thường** (đường đi chính): đầu vào điển hình, đúng như người dùng sẽ nhập.
+
+**2. Trường hợp biên** (ranh giới): nơi hành vi đổi chiều, nơi lỗi hay ẩn nấp.
+
+- Giá trị đúng bằng ngưỡng: điểm 5 khi ngưỡng đạt là `>= 5`.
+- Nhỏ nhất và lớn nhất cho phép.
+- **Rỗng**: danh sách rỗng, chuỗi rỗng.
+- **Một phần tử**.
+- Số `0`, số âm.
+- Phần tử đầu và phần tử cuối của danh sách.
+
+**3. Trường hợp đặc biệt**: phần tử trùng nhau, tất cả giống nhau, đã sắp xếp sẵn hoặc sắp ngược, ký tự có dấu và khoảng trắng thừa.
+
+**4. Đầu vào không hợp lệ**: sai kiểu, thiếu dữ liệu. Chương trình nên báo lỗi rõ ràng hay xử lý êm?
+
+Với hàm kiểm tra năm nhuận, tập ví dụ có chủ đích là:
+
+| Năm | Lý do chọn | Kết quả |
+| --- | --- | --- |
+| 2024 | Chia hết cho 4, không chia hết cho 100 | nhuận |
+| 2023 | Không chia hết cho 4 | không |
+| 1900 | Chia hết cho 100 nhưng không cho 400 | **không** |
+| 2000 | Chia hết cho 400 | nhuận |
+
+Hai dòng cuối là những nơi người ta hay sai: ví dụ "bình thường" như 2024 không bắt được lỗi, còn biên 1900 và 2000 thì bắt được.
+
+## Biến ví dụ thành kiểm tra tự động
+
+Thay vì chạy tay và nhìn mắt, viết ví dụ thành code tự kiểm:
+
+```js
+function laNamNhuan(nam) {
+  return (nam % 4 === 0 && nam % 100 !== 0) || nam % 400 === 0;
+}
+
+function kiemTra(ten, thucTe, mongDoi) {
+  const dat = thucTe === mongDoi;
+  console.log((dat ? "ĐẠT " : "HỎNG") + " " + ten + (dat ? "" : ` (nhận ${thucTe}, mong ${mongDoi})`));
+}
+
+kiemTra("2024 nhuận", laNamNhuan(2024), true);
+kiemTra("2023 không", laNamNhuan(2023), false);
+kiemTra("1900 không", laNamNhuan(1900), false);
+kiemTra("2000 nhuận", laNamNhuan(2000), true);
+```
+
+Chạy ngay là biết đúng sai, và chạy lại được vô số lần sau mỗi lần sửa code. Đây chính là **kiểm thử tự động** mà bạn sẽ học bài bản ở môn Kiểm thử phần mềm (với các công cụ như Vitest hay Jest). Thói quen này cũng giống cách các bài tập trên nền tảng này chấm điểm: chạy hàm của bạn với nhiều ví dụ có đáp án sẵn.
+
+## Truy vết bằng bảng
+
+Khi kết quả không như mong đợi, quay lại **bảng theo dõi**: chạy tay code với đúng ví dụ lỗi và so từng bước với điều bạn nghĩ nó làm.
+
+```js
+function demChuSo(chuoi) {
+  let dem = 0;
+  for (let i = 1; i < chuoi.length; i++) {      // lỗi: bắt đầu từ 1 thay vì 0
+    if (chuoi[i] >= "0" && chuoi[i] <= "9") dem++;
+  }
+  return dem;
+}
+console.log(demChuSo("7abc"));   // 0 chứ không phải 1
+```
+
+Ví dụ `"7abc"` với số ở **vị trí đầu** bắt được lỗi vòng lặp bỏ sót phần tử đầu; còn `"ab7c"` thì không. Đó là lý do ví dụ biên có giá trị: nó được chọn để **chạm vào chỗ dễ sai**.
+
+## Kiểm tra từng phần và kiểm tra tổng thể
+
+- Kiểm tra **từng hàm nhỏ** riêng lẻ trước (như bài chia nhỏ vấn đề): hàm nhỏ có đầu vào và đầu ra rõ ràng, test dễ, lỗi lộ ngay chỗ.
+- Sau đó kiểm tra **chương trình ghép lại** với vài kịch bản thực tế.
+- Khi sửa lỗi, **chạy lại toàn bộ ví dụ cũ**, vì sửa chỗ này có thể làm hỏng chỗ kia (hồi quy).
+- Mỗi lần gặp một lỗi mới, **thêm ví dụ đó vào bộ kiểm tra** để lỗi không quay lại.
+
+## Kiểm tra bằng suy luận
+
+Ngoài ví dụ cụ thể, bạn còn có thể **lý luận** về tính đúng:
+
+- **Bất biến vòng lặp**: một điều luôn đúng sau mỗi vòng. Ở thuật toán tìm lớn nhất, "`lonNhat` là giá trị lớn nhất của các phần tử đã duyệt" đúng sau mỗi vòng; khi duyệt hết, nó là lớn nhất cả danh sách.
+- **Kiểm tra ngược**: kết quả có thể kiểm bằng cách khác không? Ví dụ sau khi sắp xếp, phần tử sau luôn không nhỏ hơn phần tử trước; tổng các phần chia phải bằng tổng ban đầu.
+- **Ước lượng độ lớn**: kết quả tổng tiền hàng nghìn tỷ cho một đơn cà phê chắc chắn sai.
+
+## Kiểm tra giả định
+
+Nhiều lỗi nằm ở điều bạn **tin** mà chưa kiểm chứng:
+
+- "Danh sách này chắc không bao giờ rỗng." Thật không?
+- "Người dùng luôn nhập số." Còn khi họ nhập chữ?
+- "Dữ liệu đã được sắp xếp." Ai đảm bảo?
+
+Hãy thử đưa vào chính những thứ "không bao giờ xảy ra". Thực tế, chúng xảy ra thường xuyên hơn bạn tưởng.
+
+## Một quy trình hoàn chỉnh
+
+Gom lại toàn bộ chặng nền tảng này, một bài toán được giải theo chu trình:
+
+1. **Hiểu đề**, liệt kê ví dụ kèm kết quả mong đợi (kể cả biên).
+2. **Chia nhỏ** và phác thảo bằng mã giả hoặc comment.
+3. **Viết code** từng hàm nhỏ.
+4. **Chạy các ví dụ**; hỏng thì **gỡ lỗi** bằng bảng theo dõi và in giá trị.
+5. **Thêm ví dụ** cho mỗi lỗi vừa tìm ra.
+6. **Đọc lại và dọn dẹp**: đặt tên rõ hơn, bỏ lặp lại.
+
+## Lỗi thường gặp
+
+- **Chỉ thử một ví dụ** rồi kết luận đúng.
+- **Chỉ thử trường hợp dễ**, bỏ qua biên và rỗng.
+- **Chạy trước rồi mới nghĩ kết quả mong đợi**.
+- **Sửa lỗi xong không chạy lại các ví dụ cũ**.
+- **Giả định đầu vào luôn hợp lệ**.
+- **Dùng chính code để tính "đáp án đúng"** cho kiểm tra, nên cùng sai như nhau.
+
+## Tóm tắt
+
+- Chương trình đúng khi cho kết quả mong đợi với mọi đầu vào hợp lệ; ta kiểm tra bằng tập ví dụ đại diện chọn khéo.
+- Viết kết quả mong đợi trước khi chạy; ví dụ cũng giúp lộ ra các quyết định thiết kế còn bỏ ngỏ.
+- Chọn ví dụ theo bốn nhóm: bình thường, biên, đặc biệt, không hợp lệ.
+- Biến ví dụ thành kiểm tra tự động để chạy lại sau mỗi lần sửa; mỗi lỗi mới thành một ví dụ mới.
+- Bổ sung bằng suy luận (bất biến vòng lặp, kiểm tra ngược, ước lượng) và nghi ngờ các giả định.

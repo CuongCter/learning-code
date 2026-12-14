@@ -1,0 +1,136 @@
+Chương trình xử lý **dữ liệu**, và dữ liệu phải nằm ở đâu đó trong máy tính. Hiểu dữ liệu được biểu diễn và lưu trữ ra sao giúp bạn giải thích được những hành vi "kỳ lạ" như `0.1 + 0.2` không bằng `0.3`, hay vì sao số quá lớn thì sai. Đây là phần nền của mọi ngôn ngữ.
+
+## Mọi thứ đều là số nhị phân
+
+Bên trong máy tính, mọi dữ liệu (chữ, ảnh, âm thanh, video) cuối cùng là dãy **bit**, mỗi bit là 0 hoặc 1 (tắt hoặc bật một công tắc điện). Tám bit gộp thành một **byte**.
+
+| Đơn vị | Dung lượng |
+| --- | --- |
+| 1 byte | 8 bit |
+| 1 KB | khoảng 1.000 byte (chính xác theo nhị phân là 1.024) |
+| 1 MB | khoảng một triệu byte |
+| 1 GB | khoảng một tỷ byte |
+
+Với **n** bit, bạn biểu diễn được 2 mũ n giá trị khác nhau: 8 bit cho 256 giá trị (0 đến 255), 16 bit cho 65.536, 32 bit cho khoảng 4,3 tỷ.
+
+## Hệ nhị phân
+
+Cũng như hệ thập phân dùng 10 chữ số với mỗi vị trí là một luỹ thừa của 10, hệ nhị phân dùng 2 chữ số với mỗi vị trí là luỹ thừa của 2:
+
+```text
+Nhị phân 1011 = 1×8 + 0×4 + 1×2 + 1×1 = 11 (thập phân)
+Nhị phân 11111111 = 255
+```
+
+```js
+console.log(parseInt("1011", 2));    // 11
+console.log((11).toString(2));       // "1011"
+console.log((255).toString(16));     // "ff" (thập lục phân, hay dùng cho màu và địa chỉ)
+```
+
+## Kiểu dữ liệu
+
+Cùng dãy bit có thể mang ý nghĩa khác nhau tuỳ cách **diễn giải**. **Kiểu dữ liệu** (data type) cho máy biết cách đọc và các phép toán nào hợp lệ. Các kiểu cơ bản có ở hầu hết ngôn ngữ:
+
+| Kiểu | Ví dụ | Dùng cho |
+| --- | --- | --- |
+| **Số nguyên** | `42`, `-7` | Đếm, chỉ số, tuổi |
+| **Số thực** | `3.14`, `-0.5` | Đo lường, giá, tỉ lệ |
+| **Chuỗi** (string) | `"Xin chào"` | Văn bản |
+| **Logic** (boolean) | `true`, `false` | Đúng hoặc sai, bật hoặc tắt |
+| **Rỗng** | `null`, `None` | "Không có giá trị" |
+
+```js
+const tuoi = 20;              // số nguyên
+const chieuCao = 1.68;        // số thực
+const ten = "Lan";            // chuỗi
+const daDangNhap = true;      // logic
+console.log(typeof tuoi, typeof ten, typeof daDangNhap);   // number string boolean
+```
+
+Cộng hai kiểu khác nhau cho kết quả khác nhau, dễ gây lỗi:
+
+```js
+console.log(2 + 3);        // 5 (cộng số)
+console.log("2" + "3");    // "23" (nối chuỗi)
+console.log("2" + 3);      // "23" (JavaScript đổi số thành chuỗi rồi nối)
+```
+
+## Vì sao 0.1 + 0.2 không bằng 0.3
+
+Máy tính biểu diễn số thực bằng nhị phân. Giống như 1/3 không viết hết được trong hệ thập phân (0,3333...), có những số như 0,1 **không viết hết được** trong hệ nhị phân, nên máy lưu một xấp xỉ gần đúng:
+
+```js
+console.log(0.1 + 0.2);            // 0.30000000000000004
+console.log(0.1 + 0.2 === 0.3);    // false
+console.log(Math.abs(0.1 + 0.2 - 0.3) < 1e-9);   // true: so sánh có sai số
+```
+
+Hệ quả thực tế: **không dùng số thực để lưu tiền**; dùng số nguyên đơn vị nhỏ nhất (đồng, xu) và so sánh số thực bằng sai số cho phép.
+
+## Giới hạn của số
+
+Một số nguyên 32 bit chỉ lưu được khoảng từ trừ 2,1 tỷ đến cộng 2,1 tỷ. Vượt quá thì **tràn số** (overflow), kết quả bị "quay vòng" hoặc sai. Nhiều ngôn ngữ có kiểu số lớn riêng (`BigInt` trong JavaScript) khi cần.
+
+```js
+console.log(Number.MAX_SAFE_INTEGER);              // 9007199254740991
+console.log(Number.MAX_SAFE_INTEGER + 2);          // 9007199254740992: đã sai
+console.log(9007199254740993n + 2n);               // 9007199254740995n: BigInt chính xác
+```
+
+## Chữ cũng là số
+
+Mỗi ký tự được gán một số theo bảng mã. **ASCII** dùng 7 bit cho 128 ký tự tiếng Anh; **Unicode** (với mã hoá UTF-8) có hàng trăm nghìn ký tự của mọi ngôn ngữ, kể cả tiếng Việt và emoji.
+
+```js
+console.log("A".charCodeAt(0));          // 65
+console.log(String.fromCharCode(97));    // "a"
+console.log("é".length, "😀".length);     // 1 2: emoji chiếm hai đơn vị
+```
+
+## Bộ nhớ và biến
+
+Dữ liệu đang xử lý nằm trong **bộ nhớ** (RAM): hình dung như một dãy ô đánh số, mỗi ô chứa một byte và có một **địa chỉ**. Chương trình không nhớ địa chỉ mà đặt **tên** cho ô nhớ, gọi là **biến** (variable). Bài sau sẽ nói kỹ.
+
+| | RAM | Ổ đĩa (SSD, HDD) |
+| --- | --- | --- |
+| Tốc độ | Rất nhanh | Chậm hơn nhiều |
+| Khi tắt máy | **Mất dữ liệu** | Giữ nguyên |
+| Dung lượng | Vài đến vài chục GB | Hàng trăm GB đến TB |
+| Dùng cho | Dữ liệu chương trình đang xử lý | Lưu lâu dài |
+
+Muốn dữ liệu còn sau khi tắt chương trình, phải **ghi xuống đĩa** (file, cơ sở dữ liệu).
+
+## Giá trị và tham chiếu
+
+Dữ liệu đơn giản (số, chuỗi, logic) được lưu **trực tiếp** trong biến. Dữ liệu phức tạp (mảng, đối tượng) lưu ở một nơi khác và biến chỉ giữ **tham chiếu** (địa chỉ) tới nó:
+
+```js
+let a = 5;
+let b = a;       // b nhận bản sao giá trị 5
+b = 9;
+console.log(a);  // 5: không đổi
+
+const x = [1, 2];
+const y = x;     // y trỏ tới cùng một mảng
+y.push(3);
+console.log(x);  // [1, 2, 3]: x cũng thấy thay đổi
+```
+
+Đây là nguồn lỗi kinh điển mà bạn sẽ gặp lại khi học mảng và đối tượng.
+
+## Lỗi thường gặp
+
+- **Nhầm `"5"` (chuỗi) với `5` (số)** khi cộng.
+- **So sánh số thực bằng `===`**.
+- **Dùng số thực lưu tiền**.
+- **Quên rằng RAM mất dữ liệu khi tắt chương trình.**
+- **Tưởng sao chép biến phức tạp là sao chép dữ liệu**, trong khi chỉ sao chép tham chiếu.
+
+## Tóm tắt
+
+- Mọi dữ liệu cuối cùng là bit; tám bit là một byte; n bit biểu diễn 2 mũ n giá trị.
+- Kiểu dữ liệu quyết định cách diễn giải và phép toán hợp lệ: số nguyên, số thực, chuỗi, logic, rỗng.
+- Số thực nhị phân chỉ xấp xỉ nên `0.1 + 0.2 !== 0.3`; số nguyên có giới hạn và có thể tràn.
+- Chữ là số theo bảng mã (ASCII, Unicode); RAM nhanh nhưng mất khi tắt máy, ổ đĩa lưu lâu dài.
+- Dữ liệu đơn giản lưu theo giá trị, dữ liệu phức tạp theo tham chiếu.

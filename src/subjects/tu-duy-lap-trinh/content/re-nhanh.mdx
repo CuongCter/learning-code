@@ -1,0 +1,221 @@
+Cuộc sống đầy quyết định: "nếu trời mưa thì mang ô, nếu không thì thôi". Chương trình cũng cần **rẽ nhánh**: làm việc này trong một điều kiện, việc khác trong điều kiện khác. Đây là cách chương trình trở nên thông minh thay vì chỉ chạy một đường thẳng.
+
+## Câu lệnh if
+
+```js
+const nhietDo = 35;
+
+if (nhietDo > 30) {
+  console.log("Trời nóng, nhớ uống nước");
+}
+console.log("Chúc một ngày tốt lành");
+```
+
+Cấu trúc: `if (điều kiện) { khối lệnh }`. Khối lệnh chỉ chạy **khi điều kiện đúng**. Dòng sau khối luôn chạy.
+
+Điều kiện là một **biểu thức logic** cho ra `true` hoặc `false`, thường dùng phép so sánh:
+
+| Phép so sánh | Nghĩa |
+| --- | --- |
+| `a === b` | Bằng nhau |
+| `a !== b` | Khác nhau |
+| `a < b`, `a <= b` | Nhỏ hơn, nhỏ hơn hoặc bằng |
+| `a > b`, `a >= b` | Lớn hơn, lớn hơn hoặc bằng |
+
+## if...else
+
+Làm việc khác khi điều kiện sai:
+
+```js
+const diem = 4.5;
+
+if (diem >= 5) {
+  console.log("Đạt");
+} else {
+  console.log("Chưa đạt");
+}
+```
+
+Đúng một trong hai nhánh được chạy, không bao giờ cả hai hay không nhánh nào.
+
+## Nhiều nhánh: else if
+
+```js
+const diem = 7.5;
+let xepLoai;
+
+if (diem >= 9) {
+  xepLoai = "Xuất sắc";
+} else if (diem >= 8) {
+  xepLoai = "Giỏi";
+} else if (diem >= 6.5) {
+  xepLoai = "Khá";
+} else if (diem >= 5) {
+  xepLoai = "Trung bình";
+} else {
+  xepLoai = "Yếu";
+}
+console.log(xepLoai);     // "Khá"
+```
+
+Máy tính kiểm tra **từ trên xuống** và chạy nhánh **đầu tiên đúng** rồi bỏ qua phần còn lại. Do đó **thứ tự rất quan trọng**: nếu đặt `diem >= 5` lên đầu, điểm 9 cũng rơi vào "Trung bình" vì thoả điều kiện đầu tiên.
+
+## Toán tử logic: kết hợp điều kiện
+
+| Toán tử | Tên | Đúng khi |
+| --- | --- | --- |
+| `&&` | VÀ (and) | **Cả hai** vế đều đúng |
+| `\|\|` | HOẶC (or) | **Ít nhất một** vế đúng |
+| `!` | KHÔNG (not) | Đảo ngược đúng và sai |
+
+```js
+const tuoi = 20;
+const coThe = true;
+
+if (tuoi >= 18 && coThe) {
+  console.log("Được vào");
+}
+
+const cuoiTuan = false;
+const ngayLe = true;
+if (cuoiTuan || ngayLe) {
+  console.log("Hôm nay được nghỉ");
+}
+
+if (!coThe) {
+  console.log("Chưa có thẻ");
+}
+```
+
+Bảng chân trị (đầy đủ các tổ hợp):
+
+| A | B | A && B | A \|\| B |
+| --- | --- | --- | --- |
+| true | true | true | true |
+| true | false | false | true |
+| false | true | false | true |
+| false | false | false | false |
+
+Cẩn thận với phép phủ định gộp: **"không (A hoặc B)"** bằng **"không A và không B"** (định luật De Morgan).
+
+```js
+// tương đương nhau
+!(a || b)
+!a && !b
+```
+
+## Kiểm tra khoảng giá trị
+
+Để kiểm tra `x` nằm trong khoảng, phải viết đủ hai vế; không viết như toán học:
+
+```js
+const x = 15;
+
+// Sai: 10 < x < 20 luôn đúng, vì (10 < x) ra true rồi true < 20 coi như 1 < 20
+// Đúng:
+if (x > 10 && x < 20) {
+  console.log("x nằm giữa 10 và 20");
+}
+```
+
+## Câu lệnh switch
+
+Khi so sánh **một biến với nhiều giá trị cố định**, `switch` gọn hơn chuỗi `else if`:
+
+```js
+const thu = 3;
+let ten;
+
+switch (thu) {
+  case 2: ten = "Thứ hai"; break;
+  case 3: ten = "Thứ ba"; break;
+  case 4: ten = "Thứ tư"; break;
+  default: ten = "Ngày khác";
+}
+console.log(ten);   // "Thứ ba"
+```
+
+Phải có `break` để thoát sau mỗi nhánh; thiếu `break` chương trình **chạy tiếp** sang nhánh dưới (hiện tượng rơi xuống). `default` xử lý mọi trường hợp còn lại.
+
+## Toán tử ba ngôi
+
+Với phép chọn một trong hai giá trị, có cách viết ngắn:
+
+```js
+const tuoi = 20;
+const loai = tuoi >= 18 ? "người lớn" : "trẻ em";
+console.log(loai);   // "người lớn"
+```
+
+Dạng: `điều kiện ? giá trị nếu đúng : giá trị nếu sai`. Chỉ dùng cho trường hợp đơn giản; lồng nhiều tầng thì khó đọc.
+
+## Giá trị "đúng" và "sai" ngầm định
+
+Trong JavaScript, nhiều giá trị tự coi là **sai** khi đặt vào điều kiện (falsy): `false`, `0`, `""` (chuỗi rỗng), `null`, `undefined`, `NaN`. Mọi giá trị khác là **đúng** (kể cả chuỗi `"0"` và mảng rỗng `[]`).
+
+```js
+const ten = "";
+if (ten) {
+  console.log("Có tên");
+} else {
+  console.log("Chưa nhập tên");   // chạy nhánh này
+}
+```
+
+Tiện nhưng cũng là nguồn lỗi (số 0 hợp lệ bị coi là "không có"). Nếu 0 là giá trị hợp lệ, hãy so sánh rõ ràng.
+
+## Giảm lồng nhau: trả về sớm
+
+Nhiều `if` lồng sâu rất khó đọc. Kỹ thuật **trả về sớm** (guard clause) xử lý các trường hợp loại trừ trước:
+
+```js
+// Khó đọc
+function chao(nguoi) {
+  if (nguoi) {
+    if (nguoi.ten) {
+      return "Xin chào " + nguoi.ten;
+    } else {
+      return "Xin chào bạn";
+    }
+  } else {
+    return "Chưa có người dùng";
+  }
+}
+
+// Dễ đọc
+function chao2(nguoi) {
+  if (!nguoi) return "Chưa có người dùng";
+  if (!nguoi.ten) return "Xin chào bạn";
+  return "Xin chào " + nguoi.ten;
+}
+```
+
+## Ví dụ tổng hợp: năm nhuận
+
+Một năm là nhuận nếu chia hết cho 4 nhưng không chia hết cho 100, **trừ** khi chia hết cho 400:
+
+```js
+function laNamNhuan(nam) {
+  return (nam % 4 === 0 && nam % 100 !== 0) || nam % 400 === 0;
+}
+
+console.log(laNamNhuan(2024));   // true
+console.log(laNamNhuan(1900));   // false
+console.log(laNamNhuan(2000));   // true
+```
+
+## Lỗi thường gặp
+
+- **Dùng `=` thay `===`** trong điều kiện.
+- **Sai thứ tự các nhánh `else if`**.
+- **Quên `break` trong `switch`**.
+- **Viết `10 < x < 20`** thay vì dùng `&&`.
+- **Quên trường hợp biên**: bằng đúng giá trị ranh giới, 0, rỗng, âm.
+- **Lồng `if` quá sâu**.
+
+## Tóm tắt
+
+- `if`, `else if`, `else` chọn đúng một nhánh; nhánh đầu tiên đúng được chạy, nên thứ tự quan trọng.
+- Kết hợp điều kiện bằng `&&`, `||`, `!`; kiểm tra khoảng giá trị phải viết đủ hai vế.
+- `switch` cho nhiều giá trị cố định (nhớ `break`); toán tử ba ngôi cho lựa chọn đơn giản.
+- Nhớ các giá trị falsy; trả về sớm để giảm lồng nhau; kiểm tra biên.

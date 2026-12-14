@@ -9,6 +9,7 @@ import { mangHttpSolutions } from "./solutions/mang-http.ts";
 import { apiRestSolutions } from "./solutions/api-rest.ts";
 import { kiemThuSolutions } from "./solutions/kiem-thu.ts";
 import { baoMatSolutions } from "./solutions/bao-mat.ts";
+import { tuDuyLapTrinhSolutions } from "./solutions/tu-duy-lap-trinh.ts";
 
 /** Lời giải mẫu theo môn: dùng để đảm bảo test của bài tập đúng và có thể đạt được. */
 const SOLUTIONS: Record<string, Record<string, string>> = {
@@ -30,6 +31,7 @@ const SOLUTIONS: Record<string, Record<string, string>> = {
   "api-rest": apiRestSolutions,
   "kiem-thu": kiemThuSolutions,
   "bao-mat": baoMatSolutions,
+  "tu-duy-lap-trinh": tuDuyLapTrinhSolutions,
 };
 
 const js = (ts: string) => transform(ts, { transforms: ["typescript"] }).code;

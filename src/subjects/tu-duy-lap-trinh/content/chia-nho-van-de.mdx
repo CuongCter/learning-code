@@ -1,0 +1,144 @@
+Biết cú pháp chưa đủ để giải bài toán. Nhiều người học xong `if`, `for`, hàm mà nhìn đề bài vẫn không biết bắt đầu từ đâu. Khoảng cách đó là **tư duy giải quyết vấn đề**, và nó có phương pháp rõ ràng. Bài này dạy bạn cách biến một đề bài mơ hồ thành các bước nhỏ viết được.
+
+## Quy trình bốn bước
+
+Nhà toán học George Pólya đưa ra quy trình giải bài toán mà lập trình viên vẫn dùng:
+
+1. **Hiểu bài toán.** Đầu vào là gì, đầu ra là gì, có ràng buộc nào?
+2. **Lên kế hoạch.** Tìm cách giải, chia thành bước nhỏ.
+3. **Thực hiện kế hoạch.** Viết code từng phần.
+4. **Nhìn lại.** Kiểm tra, cải thiện, rút kinh nghiệm.
+
+Người mới thường nhảy thẳng sang bước 3 và sa lầy. Hãy dành phần lớn thời gian cho bước 1 và 2.
+
+## Bước 1: hiểu bài toán
+
+Trước khi viết một dòng code, trả lời được các câu hỏi:
+
+- **Đầu vào** là gì, kiểu gì, có thể rỗng hoặc sai không?
+- **Đầu ra** là gì, định dạng ra sao?
+- **Ràng buộc**: kích thước tối đa, giới hạn thời gian?
+- **Ví dụ**: cho vài cặp vào và ra, kể cả trường hợp đặc biệt.
+- **Diễn đạt lại** bài toán bằng lời của mình.
+
+Ví dụ đề: "Cho danh sách điểm của lớp, hãy cho biết có bao nhiêu bạn đạt và điểm trung bình của những bạn đạt."
+
+Làm rõ:
+- Vào: mảng các số. Ra: hai giá trị (số bạn đạt, điểm trung bình của họ).
+- "Đạt" là bao nhiêu điểm? Giả sử từ 5 trở lên (nên **hỏi lại** nếu đề không nói).
+- Nếu **không ai đạt** thì điểm trung bình là gì? (không chia cho 0 được: quy ước trả về 0.)
+- Ví dụ: `[8, 4, 6, 9, 3]` → đạt là 8, 6, 9 → 3 bạn, trung bình 7,67.
+
+Chỉ riêng việc đặt câu hỏi này đã lộ ra hai trường hợp biên mà người vội vàng sẽ bỏ sót.
+
+## Bước 2: chia nhỏ
+
+Nguyên tắc **chia để trị**: bài toán lớn gồm các bài toán nhỏ dễ giải hơn. Chia tới khi mỗi mảnh là việc bạn **biết cách làm ngay**.
+
+Với bài trên:
+
+```text
+Bài toán: thống kê điểm đạt
+├── Lọc ra những điểm >= 5
+├── Đếm số điểm đã lọc
+└── Tính trung bình các điểm đã lọc
+    └── (nếu không có ai thì trả về 0)
+```
+
+Mỗi nhánh lá chuyển thẳng thành mẫu vòng lặp bạn đã học. Chia nhỏ xong, việc viết code gần như là dịch:
+
+```js
+function thongKeDat(diem) {
+  const dat = [];
+  for (const d of diem) {
+    if (d >= 5) dat.push(d);              // lọc
+  }
+
+  const soBan = dat.length;               // đếm
+  if (soBan === 0) return { soBan: 0, trungBinh: 0 };
+
+  let tong = 0;
+  for (const d of dat) tong += d;         // tích luỹ
+  return { soBan, trungBinh: tong / soBan };
+}
+
+console.log(thongKeDat([8, 4, 6, 9, 3]));   // { soBan: 3, trungBinh: 7.666... }
+console.log(thongKeDat([2, 3]));            // { soBan: 0, trungBinh: 0 }
+```
+
+## Kỹ thuật tìm hướng giải
+
+Khi chưa thấy cách làm, thử các hướng sau:
+
+**Giải một ví dụ nhỏ bằng tay.** Tự làm bằng giấy bút, ghi lại từng bước **chính bạn làm gì**. Các bước đó chính là thuật toán. Ví dụ để tìm số lớn nhất trong `[4, 17, 9, 23, 6]`, mắt bạn lướt qua và nhớ số lớn nhất đã thấy: đó là biến `lonNhat` và vòng lặp.
+
+**Giải bài đơn giản hơn trước.** Đề đòi xử lý 1.000 phần tử? Thử với 3 phần tử. Đề phức tạp? Bỏ bớt ràng buộc, giải bản dễ, rồi thêm ràng buộc dần.
+
+**Tìm bài tương tự đã biết.** "Việc này giống đếm, giống tìm kiếm, giống sắp xếp không?" Phần lớn bài toán là biến thể của các mẫu quen thuộc.
+
+**Làm ngược từ kết quả.** Muốn kết quả thế này thì ngay trước đó cần có gì?
+
+**Vẽ ra.** Sơ đồ, bảng, mũi tên giúp thấy cấu trúc mà chữ khó diễn tả.
+
+**Chia theo dữ liệu hoặc theo giai đoạn.** Xử lý: đọc dữ liệu, kiểm tra, tính toán, trình bày kết quả. Mỗi giai đoạn là một hàm.
+
+## Ví dụ chia nhỏ phức tạp hơn: kiểm tra mật khẩu
+
+Đề: "Mật khẩu hợp lệ nếu dài ít nhất 8 ký tự, có ít nhất một chữ số và một chữ hoa."
+
+Chia thành ba điều kiện độc lập, mỗi điều kiện một hàm nhỏ, rồi kết hợp:
+
+```js
+const du8KyTu = (mk) => mk.length >= 8;
+
+function coChuSo(mk) {
+  for (const c of mk) {
+    if (c >= "0" && c <= "9") return true;
+  }
+  return false;
+}
+
+function coChuHoa(mk) {
+  for (const c of mk) {
+    if (c >= "A" && c <= "Z") return true;
+  }
+  return false;
+}
+
+function matKhauHopLe(mk) {
+  return du8KyTu(mk) && coChuSo(mk) && coChuHoa(mk);
+}
+
+console.log(matKhauHopLe("Abcdefg1"));   // true
+console.log(matKhauHopLe("abcdefg1"));   // false: thiếu chữ hoa
+```
+
+Mỗi hàm kiểm tra riêng được. Khi đề thêm "phải có ký tự đặc biệt", bạn chỉ thêm một hàm và một điều kiện.
+
+## Trừu tượng hoá
+
+Khi đã chia nhỏ, mỗi mảnh được **đặt tên** và dùng mà không cần nhớ chi tiết bên trong. Đây là **trừu tượng hoá** (abstraction): che chi tiết, chỉ giữ ý nghĩa. `matKhauHopLe(mk)` nói lên mục đích; ai đọc không cần biết nó kiểm tra bằng vòng lặp nào. Não người xử lý được khoảng bảy phần thông tin một lúc, nên trừu tượng hoá là cách duy nhất để hiểu một chương trình hàng nghìn dòng.
+
+## Khi bị kẹt
+
+- **Quay lại bước 1**: có thật sự hiểu đề chưa? Hầu hết lúc kẹt là do hiểu sai hoặc hiểu thiếu.
+- **Giải thích cho người khác** (hoặc con vịt cao su).
+- **Làm một phần**: giải trường hợp đơn giản rồi mở rộng, đừng đòi giải trọn vẹn ngay.
+- **Nghỉ ngơi.** Đi bộ, ngủ một giấc; lời giải thường tới khi bạn thôi cố nghĩ.
+- **Tìm kiếm** cách giải các bài tương tự, nhưng hãy cố nghĩ trước.
+
+## Lỗi thường gặp
+
+- **Viết code ngay** mà chưa hiểu đề.
+- **Giải bài toán lớn một lượt** thay vì chia nhỏ.
+- **Bỏ sót trường hợp biên**: rỗng, một phần tử, giá trị âm, bằng nhau.
+- **Giả định điều đề không nói** mà không hỏi lại.
+- **Cố tối ưu quá sớm** khi chưa có lời giải đúng. Làm cho đúng trước, rồi mới làm cho nhanh.
+
+## Tóm tắt
+
+- Quy trình: hiểu bài, lên kế hoạch, thực hiện, nhìn lại; dành nhiều thời gian cho hai bước đầu.
+- Hiểu bài nghĩa là rõ đầu vào, đầu ra, ràng buộc, ví dụ và trường hợp biên; hỏi lại khi đề mơ hồ.
+- Chia nhỏ tới khi mỗi mảnh là việc đã biết làm; mỗi mảnh thành một hàm nhỏ.
+- Khi chưa có hướng: giải ví dụ nhỏ bằng tay, giải bản đơn giản hơn, tìm mẫu quen thuộc.
+- Làm cho đúng trước, tối ưu sau.

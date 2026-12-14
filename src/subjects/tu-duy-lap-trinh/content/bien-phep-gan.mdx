@@ -1,0 +1,172 @@
+**Biến** là viên gạch đầu tiên của mọi chương trình: một chỗ có tên để chứa dữ liệu, để bạn dùng đi dùng lại và thay đổi theo thời gian. Bài này giải thích biến, phép gán và các phép toán, bằng ngôn ngữ JavaScript nhưng áp dụng cho mọi ngôn ngữ.
+
+## Biến là hộp có nhãn
+
+Hãy hình dung biến như một chiếc hộp dán nhãn: nhãn là **tên biến**, thứ bên trong là **giá trị**. Bạn gọi tên để lấy giá trị ra, hoặc thay giá trị mới vào.
+
+```js
+let diem = 8;          // tạo hộp tên "diem", bỏ số 8 vào
+console.log(diem);     // 8
+diem = 9;              // thay giá trị trong hộp
+console.log(diem);     // 9
+```
+
+Lệnh `let diem = 8;` gồm hai việc: **khai báo** (tạo hộp tên `diem`) và **gán** (bỏ giá trị 8 vào). Dấu `=` trong lập trình **không phải** dấu bằng toán học mà là toán tử **gán**: "lấy giá trị bên phải bỏ vào biến bên trái".
+
+## Phép gán đọc từ phải sang trái
+
+Điều gây bối rối nhất cho người mới:
+
+```js
+let dem = 1;
+dem = dem + 1;
+console.log(dem);   // 2
+```
+
+Trong toán học `dem = dem + 1` vô nghĩa. Trong lập trình nó là: **tính vế phải trước** (`dem + 1` bằng 1 + 1 là 2), rồi **bỏ kết quả vào `dem`**. Bạn dùng giá trị cũ để tạo giá trị mới. Có cách viết tắt:
+
+```js
+dem += 1;   // dem = dem + 1
+dem++;      // tăng thêm 1
+dem -= 3;   // dem = dem - 3
+dem *= 2;   // dem = dem * 2
+```
+
+## Hoán đổi hai biến
+
+Bài toán kinh điển giúp hiểu phép gán: đổi chỗ giá trị của `a` và `b`.
+
+```js
+let a = 5;
+let b = 9;
+
+// Sai: a = b; b = a;  → cả hai đều thành 9, vì giá trị cũ của a đã mất
+let tam = a;     // cất giá trị a vào biến tạm
+a = b;
+b = tam;
+console.log(a, b);   // 9 5
+
+// JavaScript còn cho viết gọn:
+[a, b] = [b, a];
+```
+
+Bài học: khi ghi đè một biến, giá trị cũ **biến mất** trừ khi bạn đã cất đi.
+
+## Đặt tên biến
+
+Tên biến là phần quan trọng nhất của code dễ đọc:
+
+- **Có nghĩa**: `tongTien`, `soLuong`, `tenNguoiDung`; không phải `a`, `x1`, `abc` (trừ biến đếm ngắn như `i` trong vòng lặp).
+- **Không có dấu cách**: nối bằng `camelCase` (`tongTien`) trong JavaScript; Python quen dùng `snake_case` (`tong_tien`).
+- **Không bắt đầu bằng số** và không trùng **từ khoá** (`if`, `for`, `class`).
+- Phân biệt hoa thường: `diem` và `Diem` là hai biến khác nhau.
+- Tên bool nên là câu hỏi đúng sai: `daDangNhap`, `coTheXoa`.
+
+So sánh hai đoạn code làm cùng việc:
+
+```js
+// Khó đọc
+let x = 1500000;
+let y = 0.1;
+let z = x * y;
+
+// Dễ đọc
+const luongThang = 1500000;
+const thueSuat = 0.1;
+const tienThue = luongThang * thueSuat;
+```
+
+## Hằng số và biến
+
+Giá trị không đổi nên khai báo bằng `const` (constant). Trình biên dịch sẽ báo lỗi nếu bạn vô tình gán lại:
+
+```js
+const PI = 3.14159;
+const soNgayTrongTuan = 7;
+// PI = 3;     // lỗi: không gán lại được hằng số
+
+let soLanDangNhap = 0;     // sẽ thay đổi nên dùng let
+soLanDangNhap += 1;
+```
+
+Quy ước hữu ích: **mặc định dùng `const`**, chỉ đổi sang `let` khi thật sự cần gán lại. Điều này làm code dễ hiểu hơn vì người đọc biết giá trị nào cố định. Thói quen này cũng giúp tránh "số ma thuật": thay vì viết `* 0.1` ở khắp nơi, đặt `thueSuat` một lần.
+
+## Phạm vi của biến
+
+Biến chỉ **nhìn thấy được** trong khối `{ }` nơi nó được khai báo (với `let` và `const`):
+
+```js
+const giamGia = 10;
+
+if (giamGia > 0) {
+  const thongBao = "Có giảm giá";
+  console.log(thongBao);       // dùng được ở đây
+}
+// console.log(thongBao);      // lỗi: thongBao không tồn tại ở ngoài khối
+```
+
+Phạm vi nhỏ giúp tránh nhầm lẫn: khai báo biến **gần nơi dùng** và trong phạm vi hẹp nhất có thể.
+
+## Phép toán
+
+| Nhóm | Toán tử | Ví dụ | Kết quả |
+| --- | --- | --- | --- |
+| Số học | `+ - * /` | `7 / 2` | `3.5` |
+| Chia lấy dư | `%` | `7 % 2` | `1` |
+| Luỹ thừa | `**` | `2 ** 10` | `1024` |
+| So sánh | `=== !== < > <= >=` | `5 > 3` | `true` |
+| Logic | `&& \|\| !` | `true && false` | `false` |
+
+Phép chia lấy dư `%` rất hữu dụng:
+
+```js
+console.log(10 % 3);        // 1
+const laSoChan = (n) => n % 2 === 0;
+console.log(laSoChan(8));   // true
+console.log(laSoChan(7));   // false
+
+const gio = 25;
+console.log(gio % 24);      // 1: quay vòng về đầu
+```
+
+Thứ tự ưu tiên: nhân chia trước cộng trừ, dùng ngoặc `( )` để làm rõ:
+
+```js
+console.log(2 + 3 * 4);     // 14
+console.log((2 + 3) * 4);   // 20
+```
+
+Phép chia hai số nguyên trong nhiều ngôn ngữ (C, Java) cho ra **số nguyên** (cắt phần thập phân), còn JavaScript và Python 3 cho số thực. Biết ngôn ngữ mình dùng xử lý thế nào để khỏi bất ngờ.
+
+## Đầu vào và đầu ra
+
+Chương trình cần nhận dữ liệu và hiển thị kết quả. Trong trình duyệt:
+
+```js
+const ten = prompt("Bạn tên gì?");        // hộp thoại nhập
+const tuoi = Number(prompt("Bạn bao nhiêu tuổi?"));
+console.log("Chào " + ten + ", năm sau bạn " + (tuoi + 1) + " tuổi");
+```
+
+Chú ý `Number(...)`: dữ liệu nhập vào luôn là **chuỗi**; phải đổi sang số trước khi tính, nếu không `"20" + 1` cho `"201"`. Cách viết dễ đọc hơn dùng chuỗi mẫu:
+
+```js
+console.log(`Chào ${ten}, năm sau bạn ${tuoi + 1} tuổi`);
+```
+
+## Lỗi thường gặp
+
+- **Đọc `=` như dấu bằng toán học**.
+- **Dùng biến chưa gán giá trị** (`undefined`).
+- **Ghi đè giá trị cũ khi hoán đổi** mà không dùng biến tạm.
+- **Đặt tên biến vô nghĩa** (`a`, `data2`, `temp3`).
+- **Quên đổi chuỗi sang số** khi nhận đầu vào.
+- **Dùng `let` cho mọi thứ**, kể cả giá trị không đổi.
+
+## Tóm tắt
+
+- Biến là hộp có tên chứa giá trị; `=` là phép gán, tính vế phải rồi bỏ vào biến bên trái.
+- Hoán đổi cần biến tạm vì ghi đè làm mất giá trị cũ.
+- Đặt tên có nghĩa; mặc định `const`, chỉ dùng `let` khi cần gán lại; khai báo biến trong phạm vi nhỏ nhất.
+- Phép toán: số học, chia dư `%`, so sánh, logic; dùng ngoặc làm rõ thứ tự.
+- Đầu vào là chuỗi, cần đổi kiểu trước khi tính toán.
